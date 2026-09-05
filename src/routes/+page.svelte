@@ -1,0 +1,645 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import type { ConsoleEntry, ConsoleLevel, LocalProject, PreviewStatus, ThemeName } from '$lib/types';
+	import { loadLocalProject, persistLocalProject, addFile, removeFile, renameFile, sortFiles, addAsset, removeAsset } from '$lib/project/local-project';
+	import { downloadProjectZip } from '$lib/project/download';
+	import { buildPreviewDoc, assetDataUrls } from '$lib/preview/build-doc';
+	import { transformSourceFiles } from '$lib/preview/transform';
+	import { preprocessMarkupFiles } from '$lib/preview/preprocess';
+	import Editor from '$lib/editor/Editor.svelte';
+	import PreviewPane from '$lib/preview/PreviewPane.svelte';
+	import MarkdownView from '$lib/preview/MarkdownView.svelte';
+	import ConsolePanel from '$lib/console/ConsolePanel.svelte';
+	import FileTree from '$lib/files/FileTree.svelte';
+	import HeaderBar from '$lib/layout/HeaderBar.svelte';
+	import Splitter from '$lib/layout/Splitter.svelte';
+	import CommandPalette, { type Command } from '$lib/palette/CommandPalette.svelte';
+
+	const PREVIEW_DEBOUNCE_MS = 300;
+	const LOCAL_SAVE_DEBOUNCE_MS = 500;
+	const CONSOLE_LIMIT = 500;
+
+	let { data } = $props();
+
+	// --- workbench state -------------------------------------------------------
+	let project = $state<LocalProject | null>(null);
+	let activeId = $state('');
+	let theme = $state<ThemeName>((data.theme as ThemeName | undefined) ?? 'dark');
+	let entries = $state<ConsoleEntry[]>([]);
+	let doc = $state('');
+	let runToken = $state(0);
+	let paletteOpen = $state(false);
+	let mobileTab = $state<'editor' | 'preview' | 'console'>('editor');
+	let isMobile = $state(false);
+	// Markdown Write/Preview toggle (GitHub-style). Editor stays mounted while
+	// hidden so cursor + undo history survive the switch.
+	let mdPreview = $state(false);
+
+	function isMarkdown(path: string): boolean {
+		return /\.(md|markdown)$/i.test(path);
+	}
+
+	// pane sizing (desktop)
+	let treeW = $state(200);
+	let rightW = $state(560);
+	let consoleH = $state(220);
+
+	let entrySeq = 0;
+	let previewTimer: ReturnType<typeof setTimeout> | undefined;
+	let mq: MediaQueryList | null = null;
+
+	const activeFile = $derived(project?.files.find((f) => f.id === activeId) ?? null);
+
+	// --- open tabs (native editor behavior) --------------------------------------
+	// Clicking a file opens a tab; tabs close independently of deleting files.
+	const TABS_KEY = 'mc-open-tabs';
+	let openIds = $state<string[]>([]);
+	const openFiles = $derived(
+		openIds
+			.map((id) => project?.files.find((f) => f.id === id) ?? null)
+			.filter((f) => f !== null)
+	);
+
+	function persistTabs() {
+		try {
+			localStorage.setItem(TABS_KEY, JSON.stringify({ open: openIds, active: activeId }));
+		} catch {
+			/* private mode — session tabs simply won't restore */
+		}
+	}
+
+	function openFile(id: string) {
+		if (!openIds.includes(id)) openIds.push(id);
+		activeId = id;
+		persistTabs();
+	}
+
+	function closeTab(id: string) {
+		const i = openIds.indexOf(id);
+		if (i === -1) return;
+		openIds.splice(i, 1);
+		if (activeId === id) activeId = openIds[Math.min(i, openIds.length - 1)] ?? '';
+		persistTabs();
+	}
+
+	// --- boot ------------------------------------------------------------------
+	onMount(() => {
+		mq = window.matchMedia('(max-width: 767px)');
+		isMobile = mq.matches;
+		const onMq = () => (isMobile = mq!.matches);
+		mq.addEventListener('change', onMq);
+
+		try {
+			const panes = JSON.parse(localStorage.getItem('mc-panes') ?? 'null');
+			if (panes) {
+				treeW = clamp(panes.treeW ?? treeW, 140, 420);
+				rightW = clamp(panes.rightW ?? rightW, 300, 960);
+				consoleH = clamp(panes.consoleH ?? consoleH, 80, 640);
+			}
+		} catch {
+			/* ignore malformed pane state */
+		}
+
+		loadLocalProject()
+			.then((p) => {
+				project = p;
+				const ordered = sortFiles(p.files);
+				const first = ordered.find((f) => f.path === 'index.html') ?? ordered[0];
+				// Restore last session's tabs; fall back to the entry file.
+				let restored: { open?: string[]; active?: string } | null = null;
+				try {
+					restored = JSON.parse(localStorage.getItem(TABS_KEY) ?? 'null');
+				} catch {
+					/* malformed — start fresh */
+				}
+				const validOpen = (restored?.open ?? []).filter((id) => p.files.some((f) => f.id === id));
+				openIds = validOpen.length > 0 ? validOpen : first ? [first.id] : [];
+				activeId =
+					restored?.active && openIds.includes(restored.active)
+						? restored.active
+						: (first?.id ?? '');
+				if (activeId && !openIds.includes(activeId)) openIds.unshift(activeId);
+			})
+			.catch((err) => pushConsole('error', [`Failed to open local storage: ${err}`]));
+
+		// One-time hygiene: drop cloud bookkeeping left over from the
+		// retired server-sync era (local-first now; these keys are unused).
+		try {
+			localStorage.removeItem('mc-cloud-link');
+			localStorage.removeItem('mc-cloud-sync');
+		} catch {
+			/* private mode — harmless */
+		}
+
+		return () => {
+			mq?.removeEventListener('change', onMq);
+		};
+	});
+
+	function clamp(v: number, min: number, max: number) {
+		return Math.min(max, Math.max(min, v));
+	}
+
+	function persistPanes() {
+		localStorage.setItem('mc-panes', JSON.stringify({ treeW, rightW, consoleH }));
+	}
+
+	// --- theme -----------------------------------------------------------------
+	$effect(() => {
+		const t = theme;
+		document.documentElement.classList.toggle('dark', t === 'dark');
+		localStorage.setItem('mc-theme', t);
+		// non-sensitive cookie so SSR can render the right class on next load
+		document.cookie = `mc-theme=${t}; Path=/; Max-Age=31536000; SameSite=Lax`;
+	});
+
+	// --- console ---------------------------------------------------------------
+	function pushConsole(level: ConsoleLevel, parts: string[]) {
+		entries.push({ id: ++entrySeq, level, parts, time: Date.now() });
+		if (entries.length > CONSOLE_LIMIT) entries.splice(0, entries.length - CONSOLE_LIMIT);
+	}
+
+	// --- preview build: keystroke → 300ms debounce → doc -------------------------
+	// Markdown preview mode is per-file: leaving a markdown file exits it.
+	$effect(() => {
+		const path = activeFile?.path ?? '';
+		if (!path || !isMarkdown(path)) mdPreview = false;
+	});
+	$effect(() => {
+		const p = project;
+		if (!p) return;
+		void JSON.stringify(p.files); // deep-track every file's content
+		void JSON.stringify(p.assets.map((a) => [a.id, a.updatedAt, a.size, a.path]));
+		const t = setTimeout(() => {
+			// TS/TSX/JSX compile first (sucrase, lazy), then markup/style
+			// preprocessors (each lazy). Failures become console stubs or
+			// reported errors — never rejections — so the chain survives.
+			const prepared = transformSourceFiles(p.files).then(preprocessMarkupFiles);
+			Promise.all([assetDataUrls(p.assets), prepared])
+				.then(([urls, pre]) => {
+					for (const err of pre.errors) pushConsole('error', [err]);
+					doc = buildPreviewDoc(pre.files, window.location.origin, urls);
+				})
+				.catch((err) => pushConsole('error', [`Preview build failed: ${err}`]));
+		}, PREVIEW_DEBOUNCE_MS);
+		previewTimer = t;
+		return () => clearTimeout(t);
+	});
+
+	function runNow() {
+		if (!project) return;
+		clearTimeout(previewTimer);
+		const prepared = transformSourceFiles(project.files).then(preprocessMarkupFiles);
+		Promise.all([assetDataUrls(project.assets), prepared])
+			.then(([urls, pre]) => {
+				for (const err of pre.errors) pushConsole('error', [err]);
+				doc = buildPreviewDoc(pre.files, window.location.origin, urls);
+				runToken += 1;
+			})
+			.catch((err) => pushConsole('error', [`Preview build failed: ${err}`]));
+		if (isMobile) mobileTab = 'preview';
+	}
+
+	function onPreviewStatus(status: PreviewStatus) {
+		if (status === 'stuck') pushConsole('system', ['Preview appears hung. Use “Reset preview” above the frame.']);
+	}
+
+	// --- local autosave: change → 500ms debounce → IndexedDB ---------------------
+	$effect(() => {
+		const p = project;
+		if (!p) return;
+		void JSON.stringify(p.files);
+		void JSON.stringify(p.assets.map((a) => [a.id, a.updatedAt, a.size, a.path]));
+		void p.name;
+		const t = setTimeout(() => {
+			persistLocalProject(p).catch((err) => pushConsole('error', [`Local autosave failed: ${err}`]));
+		}, LOCAL_SAVE_DEBOUNCE_MS);
+		return () => clearTimeout(t);
+	});
+
+	// --- explicit save: everything stays in this browser (IndexedDB) -------------
+	async function saveNow() {
+		if (!project) return;
+		clearTimeout(previewTimer);
+		try {
+			await persistLocalProject(project);
+			pushConsole('system', ['Saved locally.']);
+		} catch (err) {
+			pushConsole('error', [`Local save failed: ${err}`]);
+		}
+	}
+
+	async function downloadProject() {
+		if (!project) return;
+		try {
+			const filename = await downloadProjectZip(project);
+			pushConsole(
+				'system',
+				[`Downloaded ${filename} (${project.files.length} files, ${project.assets.length} assets).`]
+			);
+		} catch (err) {
+			pushConsole('error', [`Download failed: ${err instanceof Error ? err.message : err}`]);
+		}
+	}
+
+	// --- file actions ------------------------------------------------------------
+	function onchangeContent(content: string) {
+		if (!activeFile) return;
+		activeFile.content = content;
+		activeFile.updatedAt = Date.now();
+	}
+
+	function onAddFile(path: string) {
+		if (!project) return;
+		const created = addFile(project, path, '');
+		if (!created) {
+			pushConsole('warn', [`Cannot add “${path}” — invalid or already exists.`]);
+			return;
+		}
+		openFile(created.id);
+	}
+
+	function onRenameFile(id: string, path: string) {
+		if (!project) return;
+		if (!renameFile(project, id, path)) pushConsole('warn', [`Cannot rename to “${path}”.`]);
+	}
+
+	function onDeleteFile(id: string) {
+		if (!project) return;
+		if (removeFile(project, id)) {
+			closeTab(id);
+		} else {
+			pushConsole('warn', ['Cannot delete the last remaining file.']);
+		}
+	}
+
+	async function onUploadAssets(list: FileList) {
+		if (!project) return;
+		for (const file of Array.from(list)) {
+			const result = await addAsset(project, file);
+			if (result.ok) {
+				pushConsole('system', [`Uploaded ${result.asset.path} (${result.asset.size} bytes).`]);
+			} else {
+				pushConsole('warn', [result.error]);
+			}
+		}
+	}
+
+	async function onDeleteAsset(id: string) {
+		if (!project) return;
+		if (!removeAsset(project, id)) pushConsole('warn', ['Asset not found.']);
+	}
+
+	function promptNewFile() {
+		const path = window.prompt('New file path (e.g. utils.js or pages/about.html)');
+		if (path) onAddFile(path);
+	}
+
+	// --- commands ----------------------------------------------------------------
+	const commands = $derived<Command[]>([
+		...(project
+			? [
+					{
+						id: 'run',
+						title: 'Run preview',
+						hint: 'Ctrl/Cmd+Enter',
+						keywords: 'execute reload',
+						run: runNow
+					} satisfies Command,
+					{
+						id: 'save',
+						title: 'Save now (local)',
+						hint: 'Ctrl/Cmd+S',
+						keywords: 'persist flush',
+						run: () => void saveNow()
+					} satisfies Command,
+					{
+						id: 'download',
+						title: 'Download project (.zip)',
+						keywords: 'export save file archive',
+						run: () => void downloadProject()
+					} satisfies Command,
+					...(activeFile && isMarkdown(activeFile.path)
+						? [
+								{
+									id: 'md-preview',
+									title: mdPreview ? 'Show markdown source' : 'Preview rendered markdown',
+									keywords: 'render write preview',
+									run: () => (mdPreview = !mdPreview)
+								} satisfies Command
+							]
+						: []),
+					...sortFiles(project.files).map(
+						(f) =>
+							({
+								id: `file:${f.id}`,
+								title: `Go to file: ${f.path}`,
+								keywords: 'open switch',
+								run: () => {
+									openFile(f.id);
+									if (isMobile) mobileTab = 'editor';
+								}
+							}) satisfies Command
+					)
+				]
+			: []),
+		{
+			id: 'new-file',
+			title: 'New file…',
+			keywords: 'create add',
+			run: promptNewFile
+		},
+		{
+			id: 'theme',
+			title: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
+			keywords: 'dark light appearance',
+			run: () => (theme = theme === 'dark' ? 'light' : 'dark')
+		},
+		{
+			id: 'clear-console',
+			title: 'Clear console',
+			keywords: 'log output',
+			run: () => (entries = [])
+		},
+		{
+			id: 'show-preview',
+			title: 'Show preview',
+			keywords: 'panel view',
+			run: () => (mobileTab = 'preview')
+		},
+		{
+			id: 'show-console',
+			title: 'Show console',
+			keywords: 'panel view log',
+			run: () => (mobileTab = 'console')
+		}
+	]);
+
+	function onGlobalKeydown(event: KeyboardEvent) {
+		const mod = event.ctrlKey || event.metaKey;
+		if (mod && event.key.toLowerCase() === 'k' && !event.shiftKey) {
+			event.preventDefault();
+			paletteOpen = !paletteOpen;
+		} else if (mod && event.shiftKey && event.key.toLowerCase() === 'p') {
+			event.preventDefault();
+			paletteOpen = true;
+		} else if (mod && event.key === 'Enter') {
+			event.preventDefault();
+			runNow();
+		} else if (mod && event.key.toLowerCase() === 's') {
+			event.preventDefault();
+			void saveNow();
+		}
+	}
+</script>
+
+<svelte:window onkeydown={onGlobalKeydown} />
+
+{#if !project}
+	<div class="flex h-full items-center justify-center">
+		<div class="text-center">
+			<div class="text-[15px] font-bold tracking-tight text-ink-900 dark:text-ink-100">
+				MANUAL<span class="bg-marker-500 px-1 text-ink-950">CODE</span>
+			</div>
+			<div class="mt-2 text-[12px] text-ink-400 dark:text-ink-500">Opening workbench…</div>
+		</div>
+	</div>
+{:else if isMobile}
+	<!-- Mobile: tabbed view — never shrink 4 panes under ~768px -->
+	<div class="flex h-full flex-col">
+		<HeaderBar
+			name={project.name}
+			onnamechange={(n) => (project!.name = n)}
+			onpalette={() => (paletteOpen = true)}
+			onsave={() => void saveNow()}
+			ondownload={() => void downloadProject()}
+		/>
+		<div class="flex h-9 shrink-0 border-b border-paper-200 dark:border-ink-800">
+			{#each [['editor', '02 Editor'], ['preview', '03 Preview'], ['console', '04 Console']] as [tab, label] (tab)}
+				<button
+					type="button"
+					class="flex-1 text-[12px] uppercase tracking-wide {mobileTab === tab
+						? 'border-b-2 border-marker-500 font-semibold text-ink-900 dark:text-marker-300'
+						: 'text-ink-500 dark:text-ink-400'}"
+					onclick={() => (mobileTab = tab as 'editor' | 'preview' | 'console')}
+				>
+					{label}
+				</button>
+			{/each}
+		</div>
+
+		<div class="min-h-0 flex-1">
+			{#if mobileTab === 'editor'}
+				<div class="flex h-full flex-col">
+					<div
+						class="flex gap-1 overflow-x-auto border-b border-paper-200 bg-paper-100 px-1 py-1 dark:border-ink-800 dark:bg-ink-900"
+					>
+						{#each openFiles as f (f.id)}
+							<span
+								class="group flex shrink-0 cursor-pointer items-center gap-1 px-2 py-0.5 font-mono text-[11px] {f.id ===
+								activeId
+									? 'bg-marker-500/20 text-marker-700 dark:text-marker-300'
+									: 'text-ink-500 dark:text-ink-400'}"
+								role="button"
+								tabindex="0"
+								title={f.path}
+								onclick={() => openFile(f.id)}
+								onkeydown={(e) => e.key === 'Enter' && openFile(f.id)}
+								onauxclick={(e) => {
+									if (e.button === 1) closeTab(f.id);
+								}}
+							>
+								<span class="truncate">{f.path}</span>
+								<button
+									type="button"
+									aria-label="Close {f.path}"
+									class="shrink-0 px-1 py-0.5 text-[15px] leading-none text-ink-400 hover:text-signal-red {f.id ===
+									activeId
+										? ''
+										: 'opacity-0 group-hover:opacity-100'}"
+									onclick={(e) => {
+										e.stopPropagation();
+										closeTab(f.id);
+									}}
+								>
+									✕
+								</button>
+							</span>
+						{/each}
+						{#if activeFile && isMarkdown(activeFile.path)}
+							<div class="ml-auto flex shrink-0 items-center border border-paper-300 dark:border-ink-700">
+								<button
+									type="button"
+									class="px-2 py-0.5 text-[11px] {mdPreview
+										? 'text-ink-500 dark:text-ink-400'
+										: 'bg-marker-500 text-ink-950'}"
+									onclick={() => (mdPreview = false)}
+								>
+									Write
+								</button>
+								<button
+									type="button"
+									class="px-2 py-0.5 text-[11px] {mdPreview
+										? 'bg-marker-500 text-ink-950'
+										: 'text-ink-500 dark:text-ink-400'}"
+									onclick={() => (mdPreview = true)}
+								>
+									Preview
+								</button>
+							</div>
+						{/if}
+					</div>
+					<div class="min-h-0 flex-1">
+						{#if activeFile}
+							<div class="h-full min-h-0" class:hidden={mdPreview && isMarkdown(activeFile.path)}>
+								<Editor file={activeFile} {theme} onchange={onchangeContent} />
+							</div>
+							{#if mdPreview && isMarkdown(activeFile.path)}
+								<MarkdownView content={activeFile.content} {theme} />
+							{/if}
+						{:else}
+							<div class="flex h-full items-center justify-center px-6 text-center text-[12px] text-ink-400">
+								No file open — pick one from the file tree.
+							</div>
+						{/if}
+					</div>
+				</div>
+			{:else if mobileTab === 'preview'}
+				<PreviewPane {doc} {runToken} onconsole={pushConsole} onstatus={onPreviewStatus} />
+			{:else}
+				<ConsolePanel {entries} onclear={() => (entries = [])} />
+			{/if}
+		</div>
+	</div>
+{:else}
+	<!-- Desktop: file tree / editor / preview / console, resizable -->
+	<div class="flex h-full flex-col">
+		<HeaderBar
+			name={project.name}
+			onnamechange={(n) => (project!.name = n)}
+			onpalette={() => (paletteOpen = true)}
+			onsave={() => void saveNow()}
+			ondownload={() => void downloadProject()}
+		/>
+		<div class="flex min-h-0 flex-1">
+			<aside
+				class="min-w-[140px] shrink-0"
+				style="width: {treeW}px"
+			>
+				<FileTree
+					files={project.files}
+					assets={project.assets}
+					{activeId}
+					{theme}
+					onselect={(id) => openFile(id)}
+					onadd={onAddFile}
+					onrename={onRenameFile}
+					ondelete={onDeleteFile}
+					onupload={(list) => void onUploadAssets(list)}
+					ondeleteasset={(id) => void onDeleteAsset(id)}
+					ontheme={() => (theme = theme === 'dark' ? 'light' : 'dark')}
+				/>
+			</aside>
+			<Splitter direction="x" ondelta={(d) => (treeW = clamp(treeW + d, 140, 420))} onend={persistPanes} />
+
+			<section class="flex min-w-0 flex-1 flex-col border-b border-paper-200 dark:border-ink-800">
+				<div
+					class="flex h-8 shrink-0 items-center gap-1 overflow-x-auto border-b border-paper-200 bg-paper-100 px-1 dark:border-ink-800 dark:bg-ink-900"
+				>
+					<span class="pane-label ml-1 mr-2">02 Editor</span>
+					{#each openFiles as f (f.id)}
+						<span
+							class="group flex shrink-0 cursor-pointer items-center gap-1 px-2 py-0.5 font-mono text-[11px] {f.id ===
+							activeId
+								? 'bg-marker-500/20 text-marker-700 dark:text-marker-300'
+								: 'text-ink-500 hover:text-ink-800 dark:text-ink-400 dark:hover:text-ink-100'}"
+							role="button"
+							tabindex="0"
+							title="{f.path} — click to switch, middle-click to close"
+							onclick={() => openFile(f.id)}
+							onkeydown={(e) => e.key === 'Enter' && openFile(f.id)}
+							onauxclick={(e) => {
+								if (e.button === 1) closeTab(f.id);
+							}}
+						>
+							<span class="truncate">{f.path}</span>
+							<button
+								type="button"
+								aria-label="Close {f.path}"
+								class="shrink-0 px-1 py-0.5 text-[15px] leading-none text-ink-400 hover:text-signal-red {f.id ===
+								activeId
+									? ''
+									: 'opacity-0 group-hover:opacity-100'}"
+								onclick={(e) => {
+									e.stopPropagation();
+									closeTab(f.id);
+								}}
+							>
+								✕
+							</button>
+						</span>
+					{/each}
+					{#if activeFile && isMarkdown(activeFile.path)}
+						<div class="ml-auto flex shrink-0 items-center border border-paper-300 dark:border-ink-700">
+							<button
+								type="button"
+								class="px-2 py-0.5 text-[11px] {mdPreview
+									? 'text-ink-500 hover:text-ink-800 dark:text-ink-400 dark:hover:text-ink-100'
+									: 'bg-marker-500 text-ink-950'}"
+								onclick={() => (mdPreview = false)}
+							>
+								Write
+							</button>
+							<button
+								type="button"
+								class="px-2 py-0.5 text-[11px] {mdPreview
+									? 'bg-marker-500 text-ink-950'
+									: 'text-ink-500 hover:text-ink-800 dark:text-ink-400 dark:hover:text-ink-100'}"
+								onclick={() => (mdPreview = true)}
+							>
+								Preview
+							</button>
+						</div>
+					{/if}
+				</div>
+				<div class="min-h-0 flex-1">
+					{#if activeFile}
+						<div class="h-full min-h-0" class:hidden={mdPreview && isMarkdown(activeFile.path)}>
+							<Editor file={activeFile} {theme} onchange={onchangeContent} />
+						</div>
+						{#if mdPreview && isMarkdown(activeFile.path)}
+							<MarkdownView content={activeFile.content} {theme} />
+						{/if}
+					{:else}
+						<div class="flex h-full items-center justify-center text-[12px] text-ink-400">
+							No file open — pick one from the file tree.
+						</div>
+					{/if}
+				</div>
+			</section>
+
+			<Splitter direction="x" ondelta={(d) => (rightW = clamp(rightW - d, 300, 960))} onend={persistPanes} />
+
+			<div class="flex min-w-[300px] shrink-0 flex-col" style="width: {rightW}px">
+				<div class="min-h-0 flex-1">
+					<PreviewPane {doc} {runToken} onconsole={pushConsole} onstatus={onPreviewStatus} />
+				</div>
+				<Splitter
+					direction="y"
+					ondelta={(d) => (consoleH = clamp(consoleH - d, 80, 640))}
+					onend={persistPanes}
+				/>
+				<div
+					class="min-h-[80px] shrink-0"
+					style="height: {consoleH}px"
+				>
+					<ConsolePanel {entries} onclear={() => (entries = [])} />
+				</div>
+			</div>
+		</div>
+	</div>
+{/if}
+
+{#if paletteOpen}
+	<CommandPalette {commands} onclose={() => (paletteOpen = false)} />
+{/if}
