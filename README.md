@@ -1,27 +1,32 @@
 # ManualCode
 
-Fast, minimal, local-only coding playground. Svelte 5 + SvelteKit + CodeMirror 6 + Bun. No accounts, no backend, no database — everything lives in your browser (IndexedDB).
+A coding playground that runs entirely in your browser. Svelte 5, SvelteKit, CodeMirror 6, Bun. No accounts. No backend. No database. Projects and asset blobs sit in IndexedDB.
 
 ## Run it
 
-Requires [Bun](https://bun.sh).
+You need [Bun](https://bun.sh).
 
 ```sh
 bun install
 bun run dev        # http://localhost:5173
 bun run build      # production build (adapter-node)
 bun run preview    # preview the production build
-bunx svelte-check --tsconfig ./tsconfig.json   # typecheck (no svelte-kit sync: sync reloads open dev tabs)
+bunx svelte-check --tsconfig ./tsconfig.json   # typecheck without the sync step (sync reloads open dev tabs)
 ```
 
 ## What it does
 
-- **Editor** — CodeMirror 6 with syntax highlighting, autocomplete, folding, search/replace, dark/light themes. Native-style tabs: click-to-open, close, middle-click close, session restore.
-- **Preview** — sandboxed iframe (`allow-scripts` only) with a console bridge, hang watchdog, desktop/tablet/mobile presets, open-in-new-tab.
-- **Files** — grouped folder tree with drag-drop moves, new file/folder, asset uploads (images, fonts). Referenced assets inline as data URLs.
-- **Languages** — paste-and-run TypeScript/TSX/JSX (sucrase, lazy), Markdown/SCSS/Less/Pug (lazy compilers), full GFM markdown rendering with alerts, footnotes, math, and syntax highlighting.
-- **Save / Download** — autosaves to IndexedDB; explicit Save; one-click `.zip` export of the whole project.
-- **Console + command palette** (`Ctrl/Cmd+K`) — preview logs, errors with line numbers, run/save/navigate commands.
+**Editor.** CodeMirror 6 with highlighting, autocomplete, folding, and search/replace. Tabs open on click, close individually, and restore after reload.
+
+**Preview.** Your page runs in a sandboxed iframe with a console bridge, hang watchdog, and desktop/tablet/mobile sizes.
+
+**Files.** Folder tree with drag-drop moves, file and folder creation, and asset uploads. Referenced assets inline as data URLs so the sandbox can reach them.
+
+**Languages.** Paste TypeScript, TSX, Markdown, SCSS, Less, or Pug and it runs. Markdown renders GitHub-style with alerts, footnotes, math, and highlighting.
+
+**Save and export.** Autosave plus explicit Save go to IndexedDB. Download exports the project as a `.zip`.
+
+**Console and palette.** Preview logs and errors land here with line numbers. `Ctrl/Cmd+K` runs commands and jumps to files.
 
 ## Project layout
 
@@ -37,4 +42,4 @@ src/lib/idb.ts     IndexedDB wrapper (projects + asset blobs)
 src/routes/        workbench page (+page.svelte), theme-only layout load
 ```
 
-Browser storage keys: `mc-theme`, `mc-panes`, `mc-folders-collapsed`, `mc-open-tabs` (localStorage) + the `manualcode` IndexedDB database. See `GOAL.md` for build progress and `src/lib/preview/*` headers for pipeline rules (auto-attach, module detection, sanitization).
+Browser storage uses `mc-theme`, `mc-panes`, `mc-folders-collapsed`, and `mc-open-tabs` in localStorage, plus the `manualcode` IndexedDB database. `GOAL.md` tracks build progress. Pipeline rules (auto-attach, module detection, sanitization) live in comments at the top of `src/lib/preview/*`.
