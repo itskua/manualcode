@@ -26,19 +26,13 @@ bunx svelte-check --tsconfig ./tsconfig.json
 
 ## Features
 
-**Code editor.** CodeMirror 6 provides syntax highlighting, bracket matching, autocomplete, code folding, and regex search. Tabs open on selection, close independently, and persist across page reloads.
-
-**Sandboxed preview.** Code executes inside an isolated iframe with an intercepting console bridge and hang watchdog. Switch between desktop, tablet, and mobile viewport presets at any time.
-
-**File tree.** Manage multi-file projects with drag-and-drop reordering, nested folders, and local asset uploads. Uploaded images and media convert to data URLs so the sandbox renders them without external network requests.
-
-**Preprocessors.** Write TypeScript, TSX, Markdown, SCSS, Less, and Pug. The browser transpiles them on the fly.
-
-**GitHub Flavored Markdown.** Markdown files support both code editing and rich preview. Rendering includes syntax-highlighted code blocks, task lists, KaTeX math expressions, table alignment, footnotes, and GitHub alert callouts.
-
-**Local persistence.** Changes save automatically to IndexedDB with support for manual saves via `Ctrl+S` or `Cmd+S`. Export the entire project as a zip archive at any time.
-
-**Console and command palette.** The bottom console captures runtime logs, warnings, and uncaught errors with source line locations. Press `Ctrl+K` or `Cmd+K` to open the palette for quick file navigation and editor actions.
+- [x] **Code editor.** CodeMirror 6 provides syntax highlighting, bracket matching, autocomplete, code folding, and regex search. Tabs open on selection, close independently, and persist across page reloads.
+- [x] **Sandboxed preview.** Code executes inside an isolated iframe with an intercepting console bridge and hang watchdog. Switch between desktop, tablet, and mobile viewport presets at any time.
+- [x] **File tree.** Manage multi-file projects with drag-and-drop reordering, nested folders, and local asset uploads. Uploaded images and media convert to data URLs so the sandbox renders them without external network requests.
+- [x] **Preprocessors.** Write TypeScript, TSX, Markdown, SCSS, Less, and Pug. The browser transpiles them on the fly.
+- [x] **GitHub Flavored Markdown.** Markdown files support both code editing and rich preview. Rendering includes syntax-highlighted code blocks, task lists, KaTeX math expressions, table alignment, footnotes, and GitHub alert callouts.
+- [x] **Local persistence.** Changes save automatically to IndexedDB with support for manual saves via `Ctrl+S` or `Cmd+S`. Export the entire project as a zip archive at any time.
+- [x] **Console and command palette.** The bottom console captures runtime logs, warnings, and uncaught errors with source line locations. Press `Ctrl+K` or `Cmd+K` to open the palette for quick file navigation and editor actions.
 
 ## Project structure
 
