@@ -1,59 +1,70 @@
 # ManualCode
 
 ![version](https://img.shields.io/badge/version-0.0.1-amber)
-![bun](https://img.shields.io/badge/runtime-Bun-black)
+![runtime](https://img.shields.io/badge/runtime-Bun-black)
 ![svelte](https://img.shields.io/badge/Svelte-5-orange)
 ![sveltekit](https://img.shields.io/badge/SvelteKit-2-orange)
 
-A coding playground that runs entirely in your browser. Svelte 5, SvelteKit, CodeMirror 6, Bun. No accounts. No backend. No database. Projects and asset blobs sit in IndexedDB.
+ManualCode is a local-first web playground that runs entirely in the browser. It combines Svelte 5, CodeMirror 6, and an isolated sandbox iframe to execute HTML, CSS, JavaScript, TypeScript, and Markdown without an external backend, accounts, or database servers.
 
-## Contents
+![ManualCode workbench](static/screenshot.png)
 
-- [Run it](#run-it)
-- [What it does](#what-it-does)
-- [Project layout](#project-layout)
+## Quick start
 
-## Run it
-
-You need [Bun](https://bun.sh).
+ManualCode runs on [Bun](https://bun.sh).
 
 ```sh
 bun install
-bun run dev        # http://localhost:5173
-bun run build      # production build (adapter-node)
+bun run dev        # opens http://localhost:5173
+bun run build      # production build with adapter-node
 bun run preview    # preview the production build
 bunx svelte-check --tsconfig ./tsconfig.json
 ```
 
 > [!TIP]
-> Run the typecheck directly as above, not via `bun run check`. The `check` script runs `svelte-kit sync` first, which rewrites generated files and triggers a full Vite reload in any open dev tab.
+> Run type checks directly with `bunx svelte-check --tsconfig ./tsconfig.json`. The `bun run check` script invokes `svelte-kit sync` first, which regenerates internal files and triggers a full Vite reload in active browser tabs.
 
-## What it does
+## Features
 
-**Editor.** CodeMirror 6 with highlighting, autocomplete, folding, and search/replace. Tabs open on click, close individually, and restore after reload.
+**Code editor.** CodeMirror 6 provides syntax highlighting, bracket matching, autocomplete, code folding, and regex search. Tabs open on selection, close independently, and persist across page reloads.
 
-**Preview.** Your page runs in a sandboxed iframe with a console bridge, hang watchdog, and desktop/tablet/mobile sizes.
+**Sandboxed preview.** Code executes inside an isolated iframe with an intercepting console bridge and hang watchdog. Switch between desktop, tablet, and mobile viewport presets at any time.
 
-**Files.** Folder tree with drag-drop moves, file and folder creation, and asset uploads. Referenced assets inline as data URLs so the sandbox can reach them.
+**File tree.** Manage multi-file projects with drag-and-drop reordering, nested folders, and local asset uploads. Uploaded images and media convert to data URLs so the sandbox renders them without external network requests.
 
-**Languages.** Paste TypeScript, TSX, Markdown, SCSS, Less, or Pug and it runs. Markdown renders GitHub-style with alerts, footnotes, math, and highlighting.
+**Preprocessors.** Write TypeScript, TSX, Markdown, SCSS, Less, and Pug. The browser transpiles them on the fly.
 
-**Save and export.** Autosave plus explicit Save go to IndexedDB. Download exports the project as a `.zip`.
+**GitHub Flavored Markdown.** Markdown files support both code editing and rich preview. Rendering includes syntax-highlighted code blocks, task lists, KaTeX math expressions, table alignment, footnotes, and GitHub alert callouts.
 
-**Console and palette.** Preview logs and errors land here with line numbers. `Ctrl/Cmd+K` runs commands and jumps to files.
+**Local persistence.** Changes save automatically to IndexedDB with support for manual saves via `Ctrl+S` or `Cmd+S`. Export the entire project as a zip archive at any time.
 
-## Project layout
+**Console and command palette.** The bottom console captures runtime logs, warnings, and uncaught errors with source line locations. Press `Ctrl+K` or `Cmd+K` to open the palette for quick file navigation and editor actions.
+
+## Project structure
 
 ```
-src/lib/editor/    CodeMirror setup, themes, language modes
-src/lib/preview/   sandbox doc builder, bridge, TS/preprocessors, markdown, panes
-src/lib/files/     file tree (+ drag-drop, folders, assets)
-src/lib/console/   console panel
-src/lib/layout/    header, splitters
-src/lib/palette/   command palette
-src/lib/project/   local project model, templates, .zip export
-src/lib/idb.ts     IndexedDB wrapper (projects + asset blobs)
-src/routes/        workbench page (+page.svelte), theme-only layout load
+src/
+├── lib/
+│   ├── console/     # Console panel and log stream
+│   ├── editor/      # CodeMirror setup, themes, and language modes
+│   ├── files/       # File tree, drag-and-drop, and asset storage
+│   ├── layout/      # Header bar, panes, and splitter components
+│   ├── palette/     # Command palette
+│   ├── preview/     # Sandbox iframe document compiler and Markdown renderer
+│   ├── project/     # Local project store, starter templates, and zip export
+│   ├── idb.ts       # IndexedDB storage layer for projects and asset blobs
+│   └── types.ts     # TypeScript interfaces and state models
+└── routes/
+    ├── +layout.svelte   # Workbench shell and theme provider
+    └── +page.svelte     # Main workbench workspace
 ```
 
-Browser storage uses `mc-theme`, `mc-panes`, `mc-folders-collapsed`, and `mc-open-tabs` in localStorage, plus the `manualcode` IndexedDB database. `GOAL.md` tracks build progress. Pipeline rules (auto-attach, module detection, sanitization) live in comments at the top of `src/lib/preview/*`.
+## Storage and state
+
+All state persists locally in the browser:
+
+* `manualcode` (IndexedDB): Stores project files, revisions, timestamps, and binary asset blobs.
+* `mc-open-tabs` (localStorage): Tracks active and open editor tabs.
+* `mc-panes` (localStorage): Saves custom pane widths and console panel heights.
+* `mc-folders-collapsed` (localStorage): Remembers collapsed state in the file tree.
+* `mc-theme` (localStorage): Preserves dark or light theme preference.
