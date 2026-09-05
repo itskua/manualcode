@@ -1,6 +1,17 @@
 # ManualCode
 
+![version](https://img.shields.io/badge/version-0.0.1-amber)
+![bun](https://img.shields.io/badge/runtime-Bun-black)
+![svelte](https://img.shields.io/badge/Svelte-5-orange)
+![sveltekit](https://img.shields.io/badge/SvelteKit-2-orange)
+
 A coding playground that runs entirely in your browser. Svelte 5, SvelteKit, CodeMirror 6, Bun. No accounts. No backend. No database. Projects and asset blobs sit in IndexedDB.
+
+## Contents
+
+- [Run it](#run-it)
+- [What it does](#what-it-does)
+- [Project layout](#project-layout)
 
 ## Run it
 
@@ -11,8 +22,11 @@ bun install
 bun run dev        # http://localhost:5173
 bun run build      # production build (adapter-node)
 bun run preview    # preview the production build
-bunx svelte-check --tsconfig ./tsconfig.json   # typecheck without the sync step (sync reloads open dev tabs)
+bunx svelte-check --tsconfig ./tsconfig.json
 ```
+
+> [!TIP]
+> Run the typecheck directly as above, not via `bun run check`. The `check` script runs `svelte-kit sync` first, which rewrites generated files and triggers a full Vite reload in any open dev tab.
 
 ## What it does
 
