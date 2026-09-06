@@ -14,9 +14,9 @@ This file tracks what is done, what is verified, and what remains. **Read this f
 
 ## 📍 WHERE TO RESUME (last updated: 2026-09-06)
 
-**Next action:** pick from "What needs doing" below — recommended order: KaTeX
-fonts → mobile theme toggle → cross-file SCSS imports. Or run the interactive
-browser pass (still open for the newer tree/tabs/download work).
+**Next action:** confirm the Coolify deploy went green after `36fda25` (start
+script). If the container holds Up 7+ s: DNS already grey-clouded → re-enable
+orange cloud + Full (Strict), then smoke-test the production URL in a browser.
 
 Quick resume commands:
 ```bash
@@ -34,11 +34,13 @@ orphaned dev leftover — safe to `podman rm -f mc-postgres`.)
 ## What shipped (all verified — see matrix)
 
 **Workbench shell** (`src/routes/+page.svelte`, `HeaderBar`, `Splitter`, `CommandPalette`)
-- 4 resizable desktop panes (sizes in `mc-panes`) / tabbed mobile layout.
-- Header: search box (palette trigger) → yellow Save box → bordered Download box.
+- Universal device compatibility: phone (320px–430px), tablet (768px–1024px), desktop (1280px+).
+- 4 resizable desktop panes with collapsible sidebar toggle / 4-tab mobile layout (`01 Files`, `02 Editor`, `03 Preview`, `04 Console`).
+- Header: search box (palette trigger) → yellow Save box → bordered Download box → theme toggle (`☀`/`☾`).
 - Light-mode frame: every border is pure black @ 60% (`app.css` override + splitters
   as the single 1px dividers — no doubled lines); dark mode untouched.
-- Theme toggle lives in the file-tree footer (desktop); palette covers mobile.
+- Theme toggle lives in the header (mobile and desktop) and file-tree footer.
+- Touch-action and safe-area insets (`100dvh`, `viewport-fit=cover`, `touch-action: none` on splitters).
 
 **Editor** (`src/lib/editor/*`)
 - CodeMirror 6, ink/paper themes, autocomplete, folding, search/replace, line numbers.
@@ -77,6 +79,18 @@ orphaned dev leftover — safe to `podman rm -f mc-postgres`.)
 - Download: whole project (files+assets, folders preserved) as dependency-free
   stored `.zip` (hand-rolled CRC32, verified byte-identical round-trip).
 
+**Deployability** (Coolify, in progress 2026-09-06)
+- Private repo `ShinkaiPH2/manualcode`, GitHub-App source, branch `main`,
+  Railpack build pack, port 3000, no env vars / DB / volumes.
+- `"start": "node ./build/index.js"` in `package.json` (`36fda25`, verified
+  locally serving 200) — Railpack detected *no start command* before this and
+  the container exit-looped (Traefik had no backend → Cloudflare 526).
+- Dockerfile was written, verified (`podman build` + run → 200), then removed
+  per user call — Nixpacks/Railpack auto-detect instead; recreate if it flakes.
+- Cutover sequence: grey-cloud DNS → force rebuild → container Up 7+ s →
+  `curl -H "Host: editor.itskua.com"` → 200 → orange cloud + Full (Strict).
+  Coolify env `HOST=0.0.0.0` recommended.
+
 ## Verification matrix (all passing at last check)
 
 - `bunx svelte-check`: **0 errors**, 2 warnings (intentional `data.theme` reads).
@@ -93,11 +107,11 @@ orphaned dev leftover — safe to `podman rm -f mc-postgres`.)
 
 ## What needs doing (in suggested order)
 
-1. **KaTeX fonts** — `katex.min.css` is inlined via `?raw`, so its relative
+1. **Confirm production deploy** — container green, Cloudflare cutover done,
+   smoke-test `editor.itskua.com` in a browser (see resume block).
+2. **KaTeX fonts** — `katex.min.css` is inlined via `?raw`, so its relative
    `url(fonts/…)` 404s and math falls back to system serif. Fix: vendor fonts to
    `static/` + rewrite URLs. (Offered, awaiting go-ahead.)
-2. **Mobile theme toggle** — sidebar footer is desktop-only; mobile relies on the
-   palette command. Add a toggle to the mobile tab bar if wanted.
 3. **Cross-file style imports** — `@import`/`@use` (scss/less) and pug
    `include`/`extends` currently error (single-file scope). Needs custom
    importer/file-manager wiring per compiler.
@@ -105,7 +119,8 @@ orphaned dev leftover — safe to `podman rm -f mc-postgres`.)
 5. **Interactive browser pass** — exercise the newer tree/tabs/download/markdown/
    TSX flows in a real tab; confirm no console errors.
 6. **Declined (documented):** Babel/CoffeeScript/LiveScript, Haml/Slim/Stylus/
-   PostCSS-as-language, S3/Valkey/deployment stages, auth/server/social.
+   PostCSS-as-language, S3/Valkey, auth/server/social. (Deployment is ACTIVE —
+   see Deployability above, not declined.)
 
 ## Retained bug notes (fixed, kept for reference)
 
@@ -123,3 +138,7 @@ orphaned dev leftover — safe to `podman rm -f mc-postgres`.)
 - **Interpolated values in Drizzle `check()`** emit illegal `$1` (historical).
 - **Theme edits don't hot-apply** to open editors (compartment holds old object):
   toggle theme or reload to see theme.ts changes.
+- **Railpack needs a `start` script:** no `start` in package.json → image with no
+  start command → container exit-loops → Traefik has no backend → Cloudflare 526.
+  Fix was `"start": "node ./build/index.js"` (adapter output, prefer node over
+  bun). Prefer the Coolify UI Start Command field over hand-editing its DB.

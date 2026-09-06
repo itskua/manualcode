@@ -152,38 +152,43 @@
 
 <div class="flex h-full min-h-0 flex-col">
 	<div
-		class="flex h-8 shrink-0 items-center gap-1 border-b border-paper-200 bg-paper-100 px-2 dark:border-ink-800 dark:bg-ink-900"
+		class="flex h-8 shrink-0 items-center gap-1 overflow-x-auto border-b border-paper-200 bg-paper-100 px-2 dark:border-ink-800 dark:bg-ink-900"
 	>
-		<span class="pane-label mr-2">03 Preview</span>
-		<div class="flex items-center border border-paper-300 dark:border-ink-700">
+		<span class="pane-label mr-1 sm:mr-2 shrink-0">03 Preview</span>
+		<div class="flex shrink-0 items-center border border-paper-300 dark:border-ink-700">
 			{#each VIEWPORTS as v (v.id)}
 				<button
 					type="button"
-					class="px-2 py-0.5 text-[11px] {viewport === v.id
-						? 'bg-marker-500 text-ink-950'
+					class="px-1.5 py-0.5 text-[11px] sm:px-2 {viewport === v.id
+						? 'bg-marker-500 font-medium text-ink-950'
 						: 'text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100'}"
 					onclick={() => (viewport = v.id)}
 				>
-					{v.label}
+					<span class="sm:hidden">{v.id === 'full' ? 'Desk' : v.id === 'tablet' ? 'Tab' : 'Mob'}</span>
+					<span class="hidden sm:inline">{v.label}</span>
 				</button>
 			{/each}
 		</div>
 		<div class="flex-1"></div>
 		<button
 			type="button"
-			class="px-2 py-0.5 text-[11px] text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100"
+			class="flex shrink-0 items-center gap-1 px-1.5 py-0.5 text-[11px] text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100"
 			title="Reload preview"
+			aria-label="Reload preview"
 			onclick={refresh}
 		>
-			↻ Refresh
+			<span>↻</span>
+			<span class="hidden sm:inline">Refresh</span>
 		</button>
 		<button
 			type="button"
-			class="px-2 py-0.5 text-[11px] text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100"
+			class="flex shrink-0 items-center gap-1 px-1.5 py-0.5 text-[11px] text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100"
 			title="Open preview in a new tab"
+			aria-label="Open preview in a new tab"
 			onclick={openInNewTab}
 		>
-			↗ New tab
+			<span>↗</span>
+			<span class="hidden sm:inline">New tab</span>
 		</button>
 	</div>
 

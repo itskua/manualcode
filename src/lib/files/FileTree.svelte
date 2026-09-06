@@ -270,7 +270,7 @@
 		<div class="flex-1"></div>
 		<button
 			type="button"
-			class="flex h-6 w-6 items-center justify-center border border-paper-300 text-ink-500 hover:border-marker-500 hover:text-marker-600 dark:border-ink-700 dark:text-ink-400 dark:hover:border-marker-500 dark:hover:text-marker-400"
+			class="flex h-7 w-7 sm:h-6 sm:w-6 items-center justify-center border border-paper-300 text-ink-500 hover:border-marker-500 hover:text-marker-600 dark:border-ink-700 dark:text-ink-400 dark:hover:border-marker-500 dark:hover:text-marker-400"
 			title="New file"
 			aria-label="New file"
 			onclick={() => {
@@ -282,7 +282,7 @@
 		</button>
 		<button
 			type="button"
-			class="flex h-6 w-6 items-center justify-center border border-paper-300 text-ink-500 hover:border-marker-500 hover:text-marker-600 dark:border-ink-700 dark:text-ink-400 dark:hover:border-marker-500 dark:hover:text-marker-400"
+			class="flex h-7 w-7 sm:h-6 sm:w-6 items-center justify-center border border-paper-300 text-ink-500 hover:border-marker-500 hover:text-marker-600 dark:border-ink-700 dark:text-ink-400 dark:hover:border-marker-500 dark:hover:text-marker-400"
 			title="New folder"
 			aria-label="New folder"
 			onclick={() => {
@@ -294,7 +294,7 @@
 		</button>
 		<button
 			type="button"
-			class="flex h-6 w-6 items-center justify-center border border-paper-300 text-ink-500 hover:border-marker-500 hover:text-marker-600 dark:border-ink-700 dark:text-ink-400 dark:hover:border-marker-500 dark:hover:text-marker-400"
+			class="flex h-7 w-7 sm:h-6 sm:w-6 items-center justify-center border border-paper-300 text-ink-500 hover:border-marker-500 hover:text-marker-600 dark:border-ink-700 dark:text-ink-400 dark:hover:border-marker-500 dark:hover:text-marker-400"
 			title="Upload assets"
 			aria-label="Upload assets"
 			onclick={() => fileInput?.click()}
@@ -315,6 +315,9 @@
 	</div>
 
 	<div
+		role="region"
+		aria-label="Files and folders"
+		tabindex="0"
 		class="min-h-0 flex-1 overflow-y-auto py-1 {dropTarget === '__root__'
 			? 'outline outline-1 -outline-offset-1 outline-marker-500'
 			: ''}"
@@ -330,7 +333,7 @@
 					<input
 						bind:this={renameInput}
 						bind:value={renameDraft}
-						class="w-full border border-marker-500 bg-paper-50 px-2 py-1 font-mono text-[12px] outline-none dark:bg-ink-850"
+						class="w-full border border-marker-500 bg-paper-50 px-2 py-1 font-mono text-[16px] sm:text-[12px] outline-none dark:bg-ink-850"
 						onkeydown={(e) => {
 							if (e.key === 'Enter') commitRename();
 							if (e.key === 'Escape') renamingId = null;
@@ -340,7 +343,7 @@
 				</div>
 			{:else}
 				<div
-					class="group flex cursor-pointer items-center gap-1.5 py-1 pr-2 font-mono text-[12px] {file.id ===
+					class="group flex cursor-pointer items-center gap-1.5 py-1.5 sm:py-1 pr-2 font-mono text-[12px] {file.id ===
 					activeId
 						? 'bg-marker-500/15 text-ink-900 dark:text-marker-300'
 						: dropTarget === `file:${file.id}`
@@ -377,24 +380,40 @@
 				>
 					<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 text-ink-400 dark:text-ink-600"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M13 2v7h7" /></svg>
 					<span class="flex-1 truncate">{baseName(file.path)}</span>
-					<button
-						type="button"
-						class="hidden px-1 text-[12px] leading-none text-ink-400 hover:text-signal-red group-hover:block"
-						title="Delete file"
-						onclick={(e) => {
-							e.stopPropagation();
-							ondelete(file.id);
-						}}
-					>
-						✕
-					</button>
+					<div class="items-center gap-0.5 {file.id === activeId ? 'flex' : 'hidden group-hover:flex'}">
+						<button
+							type="button"
+							class="px-1 py-0.5 text-[11px] leading-none text-ink-400 hover:text-marker-600 dark:hover:text-marker-400"
+							title="Rename file"
+							aria-label="Rename {file.path}"
+							onclick={(e) => {
+								e.stopPropagation();
+								renamingId = file.id;
+								renameDraft = file.path;
+							}}
+						>
+							✎
+						</button>
+						<button
+							type="button"
+							class="px-1 py-0.5 text-[12px] leading-none text-ink-400 hover:text-signal-red"
+							title="Delete file"
+							aria-label="Delete {file.path}"
+							onclick={(e) => {
+								e.stopPropagation();
+								ondelete(file.id);
+							}}
+						>
+							✕
+						</button>
+					</div>
 				</div>
 			{/if}
 		{/snippet}
 
 		{#snippet assetnode(asset: ProjectAsset, depth: number)}
 			<div
-				class="group flex items-center gap-1.5 py-1 pr-2 font-mono text-[12px] text-ink-600 dark:text-ink-300"
+				class="group flex items-center gap-1.5 py-1.5 sm:py-1 pr-2 font-mono text-[12px] text-ink-600 dark:text-ink-300"
 				style="padding-left: {8 + depth * 12}px"
 				title="{asset.path} — {formatSize(asset.size)}"
 			>
@@ -404,11 +423,12 @@
 					<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 text-ink-400 dark:text-ink-600"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M13 2v7h7" /></svg>
 				{/if}
 				<span class="flex-1 truncate">{baseName(asset.path)}</span>
-				<span class="hidden text-[10px] text-ink-400 group-hover:block">{formatSize(asset.size)}</span>
+				<span class="hidden text-[10px] text-ink-400 sm:group-hover:block">{formatSize(asset.size)}</span>
 				<button
 					type="button"
-					class="hidden px-1 text-[12px] leading-none text-ink-400 hover:text-signal-red group-hover:block"
+					class="block px-1 text-[12px] leading-none text-ink-400 hover:text-signal-red sm:hidden sm:group-hover:block"
 					title="Delete asset"
+					aria-label="Delete {asset.path}"
 					onclick={() => ondeleteasset(asset.id)}
 				>
 					✕
@@ -420,7 +440,7 @@
 			{@const isCollapsed = collapsed.has(dir.path)}
 			{@const isDropTarget = dropTarget === dir.path}
 			<div
-				class="group flex cursor-pointer items-center gap-1 py-1 pr-2 font-mono text-[12px] {isDropTarget
+				class="group flex cursor-pointer items-center gap-1 py-1.5 sm:py-1 pr-2 font-mono text-[12px] {isDropTarget
 					? 'bg-marker-500/20 text-ink-900 dark:text-marker-300'
 					: 'text-ink-600 hover:bg-paper-100 dark:text-ink-300 dark:hover:bg-ink-900'}"
 				style="padding-left: {8 + depth * 12}px"
@@ -441,8 +461,9 @@
 				<span class="flex-1 truncate">{dir.name}</span>
 				<button
 					type="button"
-					class="hidden px-1 text-[12px] leading-none text-ink-400 hover:text-signal-red group-hover:block"
+					class="block px-1 text-[12px] leading-none text-ink-400 hover:text-signal-red sm:hidden sm:group-hover:block"
 					title="Delete folder and its files"
+					aria-label="Delete folder {dir.name}"
 					onclick={(e) => {
 						e.stopPropagation();
 						deleteFolder(dir);
@@ -480,7 +501,7 @@
 					bind:this={draftInput}
 					bind:value={draft}
 					placeholder={adding === 'folder' ? 'folder-name/' : 'new-file.js or dir/new-file.js'}
-					class="w-full border border-marker-500 bg-paper-50 px-2 py-1 font-mono text-[12px] outline-none dark:bg-ink-850"
+					class="w-full border border-marker-500 bg-paper-50 px-2 py-1 font-mono text-[16px] sm:text-[12px] outline-none dark:bg-ink-850"
 					onkeydown={(e) => {
 						if (e.key === 'Enter') adding === 'folder' ? commitAddFolder() : commitAddFile();
 						if (e.key === 'Escape') adding = null;

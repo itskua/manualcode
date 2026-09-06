@@ -53,14 +53,14 @@
 </script>
 
 <div
-	class="fixed inset-0 z-50 flex items-start justify-center bg-ink-950/40 pt-[12vh] backdrop-blur-[1px]"
+	class="fixed inset-0 z-50 flex items-start justify-center bg-ink-950/40 pt-[5vh] sm:pt-[12vh] backdrop-blur-[1px] px-2"
 	role="presentation"
 	onclick={(e) => {
 		if (e.target === e.currentTarget) onclose();
 	}}
 >
 	<div
-		class="w-[min(520px,92vw)] border border-paper-300 bg-paper-50 shadow-2xl dark:border-ink-700 dark:bg-ink-900"
+		class="w-[min(520px,96vw)] border border-paper-300 bg-paper-50 shadow-2xl dark:border-ink-700 dark:bg-ink-900"
 		role="dialog"
 		aria-label="Command palette"
 	>
@@ -68,7 +68,7 @@
 			bind:this={input}
 			bind:value={query}
 			placeholder="Type a command…"
-			class="w-full border-b border-paper-200 bg-transparent px-4 py-3 font-mono text-[14px] outline-none placeholder:text-ink-400 dark:border-ink-800 dark:placeholder:text-ink-500"
+			class="w-full border-b border-paper-200 bg-transparent px-4 py-3 font-mono text-[16px] sm:text-[14px] outline-none placeholder:text-ink-400 dark:border-ink-800 dark:placeholder:text-ink-500"
 			onkeydown={onKeydown}
 		/>
 		<ul class="max-h-[50vh] overflow-y-auto py-1">
@@ -79,7 +79,7 @@
 					<li>
 						<button
 							type="button"
-							class="flex w-full items-center justify-between px-4 py-2 text-left text-[13px] {i ===
+							class="flex w-full items-center justify-between px-4 py-2.5 sm:py-2 text-left text-[13px] {i ===
 							active
 								? 'bg-marker-500/15 text-ink-900 dark:text-marker-300'
 								: 'text-ink-700 dark:text-ink-300'}"

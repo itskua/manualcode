@@ -29,8 +29,9 @@
 	let doc = $state('');
 	let runToken = $state(0);
 	let paletteOpen = $state(false);
-	let mobileTab = $state<'editor' | 'preview' | 'console'>('editor');
+	let mobileTab = $state<'files' | 'editor' | 'preview' | 'console'>('editor');
 	let isMobile = $state(false);
+	let sidebarOpen = $state(true);
 	// Markdown Write/Preview toggle (GitHub-style). Editor stays mounted while
 	// hidden so cursor + undo history survive the switch.
 	let mdPreview = $state(false);
@@ -82,12 +83,48 @@
 		persistTabs();
 	}
 
+	function clamp(v: number, min: number, max: number) {
+		return Math.min(max, Math.max(min, v));
+	}
+
+	function onTreeSplitterDelta(d: number) {
+		if (!sidebarOpen) return;
+		const maxTree = Math.max(140, window.innerWidth - rightW - 280);
+		treeW = clamp(treeW + d, 140, Math.min(360, maxTree));
+	}
+
+	function onRightSplitterDelta(d: number) {
+		const tree = sidebarOpen ? treeW : 0;
+		const maxRight = Math.max(280, window.innerWidth - tree - 280);
+		rightW = clamp(rightW - d, 280, Math.min(960, maxRight));
+	}
+
+	function persistPanes() {
+		localStorage.setItem('mc-panes', JSON.stringify({ treeW, rightW, consoleH, sidebarOpen }));
+	}
+
 	// --- boot ------------------------------------------------------------------
 	onMount(() => {
 		mq = window.matchMedia('(max-width: 767px)');
 		isMobile = mq.matches;
-		const onMq = () => (isMobile = mq!.matches);
-		mq.addEventListener('change', onMq);
+
+		const onResize = () => {
+			isMobile = mq ? mq.matches : window.innerWidth < 768;
+			if (!isMobile) {
+				const available = window.innerWidth;
+				// On tablet screens (768 - 1024), ensure the editor has adequate space
+				if (available < 960 && available - (sidebarOpen ? treeW : 0) - rightW < 260) {
+					sidebarOpen = false;
+				}
+				const tree = sidebarOpen ? treeW : 0;
+				if (available - tree - rightW < 260) {
+					rightW = clamp(Math.floor(available * 0.45), 280, Math.max(280, available - tree - 260));
+				}
+			}
+		};
+
+		mq.addEventListener('change', onResize);
+		window.addEventListener('resize', onResize);
 
 		try {
 			const panes = JSON.parse(localStorage.getItem('mc-panes') ?? 'null');
@@ -95,10 +132,15 @@
 				treeW = clamp(panes.treeW ?? treeW, 140, 420);
 				rightW = clamp(panes.rightW ?? rightW, 300, 960);
 				consoleH = clamp(panes.consoleH ?? consoleH, 80, 640);
+				if (typeof panes.sidebarOpen === 'boolean') {
+					sidebarOpen = panes.sidebarOpen;
+				}
 			}
 		} catch {
 			/* ignore malformed pane state */
 		}
+
+		onResize();
 
 		loadLocalProject()
 			.then((p) => {
@@ -132,17 +174,10 @@
 		}
 
 		return () => {
-			mq?.removeEventListener('change', onMq);
+			mq?.removeEventListener('change', onResize);
+			window.removeEventListener('resize', onResize);
 		};
 	});
-
-	function clamp(v: number, min: number, max: number) {
-		return Math.min(max, Math.max(min, v));
-	}
-
-	function persistPanes() {
-		localStorage.setItem('mc-panes', JSON.stringify({ treeW, rightW, consoleH }));
-	}
 
 	// --- theme -----------------------------------------------------------------
 	$effect(() => {
@@ -362,6 +397,27 @@
 			run: () => (entries = [])
 		},
 		{
+			id: 'show-files',
+			title: 'Show files',
+			keywords: 'panel view file tree explorer',
+			run: () => {
+				if (isMobile) mobileTab = 'files';
+				else sidebarOpen = true;
+			}
+		},
+		{
+			id: 'show-editor',
+			title: 'Show editor',
+			keywords: 'panel view code',
+			run: () => (mobileTab = 'editor')
+		},
+		{
+			id: 'toggle-sidebar',
+			title: sidebarOpen ? 'Hide file sidebar' : 'Show file sidebar',
+			keywords: 'panel view toggle file tree',
+			run: () => (sidebarOpen = !sidebarOpen)
+		},
+		{
 			id: 'show-preview',
 			title: 'Show preview',
 			keywords: 'panel view',
@@ -405,7 +461,7 @@
 		</div>
 	</div>
 {:else if isMobile}
-	<!-- Mobile: tabbed view — never shrink 4 panes under ~768px -->
+	<!-- Mobile: tabbed view with all 4 workbench panels -->
 	<div class="flex h-full flex-col">
 		<HeaderBar
 			name={project.name}
@@ -413,23 +469,52 @@
 			onpalette={() => (paletteOpen = true)}
 			onsave={() => void saveNow()}
 			ondownload={() => void downloadProject()}
+			ontheme={() => (theme = theme === 'dark' ? 'light' : 'dark')}
+			{theme}
 		/>
-		<div class="flex h-9 shrink-0 border-b border-paper-200 dark:border-ink-800">
-			{#each [['editor', '02 Editor'], ['preview', '03 Preview'], ['console', '04 Console']] as [tab, label] (tab)}
+		<div class="flex h-9 shrink-0 border-b border-paper-200 bg-paper-100 dark:border-ink-800 dark:bg-ink-900">
+			{#each [['files', '01 Files'], ['editor', '02 Editor'], ['preview', '03 Preview'], ['console', '04 Console']] as [tab, label] (tab)}
 				<button
 					type="button"
-					class="flex-1 text-[12px] uppercase tracking-wide {mobileTab === tab
+					class="flex flex-1 items-center justify-center gap-1 text-[11px] uppercase tracking-wide transition-colors sm:text-[12px] {mobileTab ===
+					tab
 						? 'border-b-2 border-marker-500 font-semibold text-ink-900 dark:text-marker-300'
-						: 'text-ink-500 dark:text-ink-400'}"
-					onclick={() => (mobileTab = tab as 'editor' | 'preview' | 'console')}
+						: 'text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100'}"
+					onclick={() => (mobileTab = tab as 'files' | 'editor' | 'preview' | 'console')}
 				>
-					{label}
+					<span>{label}</span>
+					{#if tab === 'console' && entries.length > 0}
+						<span
+							class="rounded bg-paper-200 px-1 py-0.2 font-mono text-[9px] text-ink-600 dark:bg-ink-800 dark:text-ink-300"
+						>
+							{entries.length}
+						</span>
+					{/if}
 				</button>
 			{/each}
 		</div>
 
 		<div class="min-h-0 flex-1">
-			{#if mobileTab === 'editor'}
+			{#if mobileTab === 'files'}
+				<div class="h-full min-h-0">
+					<FileTree
+						files={project.files}
+						assets={project.assets}
+						{activeId}
+						{theme}
+						onselect={(id) => {
+							openFile(id);
+							mobileTab = 'editor';
+						}}
+						onadd={onAddFile}
+						onrename={onRenameFile}
+						ondelete={onDeleteFile}
+						onupload={(list) => void onUploadAssets(list)}
+						ondeleteasset={(id) => void onDeleteAsset(id)}
+						ontheme={() => (theme = theme === 'dark' ? 'light' : 'dark')}
+					/>
+				</div>
+			{:else if mobileTab === 'editor'}
 				<div class="flex h-full flex-col">
 					<div
 						class="flex gap-1 overflow-x-auto border-b border-paper-200 bg-paper-100 px-1 py-1 dark:border-ink-800 dark:bg-ink-900"
@@ -456,7 +541,7 @@
 									class="shrink-0 px-1 py-0.5 text-[15px] leading-none text-ink-400 hover:text-signal-red {f.id ===
 									activeId
 										? ''
-										: 'opacity-0 group-hover:opacity-100'}"
+										: 'opacity-70 sm:opacity-0 sm:group-hover:opacity-100'}"
 									onclick={(e) => {
 										e.stopPropagation();
 										closeTab(f.id);
@@ -498,8 +583,15 @@
 								<MarkdownView content={activeFile.content} {theme} />
 							{/if}
 						{:else}
-							<div class="flex h-full items-center justify-center px-6 text-center text-[12px] text-ink-400">
-								No file open — pick one from the file tree.
+							<div class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-[12px] text-ink-400">
+								<span>No file open — pick one from the file tree.</span>
+								<button
+									type="button"
+									class="border border-marker-500 bg-marker-500/10 px-3 py-1 text-[11px] font-semibold text-ink-900 dark:text-marker-300"
+									onclick={() => (mobileTab = 'files')}
+								>
+									Open Files
+								</button>
 							</div>
 						{/if}
 					</div>
@@ -512,7 +604,7 @@
 		</div>
 	</div>
 {:else}
-	<!-- Desktop: file tree / editor / preview / console, resizable -->
+	<!-- Desktop / Tablet: file tree / editor / preview / console, resizable with collapsible sidebar -->
 	<div class="flex h-full flex-col">
 		<HeaderBar
 			name={project.name}
@@ -520,27 +612,33 @@
 			onpalette={() => (paletteOpen = true)}
 			onsave={() => void saveNow()}
 			ondownload={() => void downloadProject()}
+			ontheme={() => (theme = theme === 'dark' ? 'light' : 'dark')}
+			{theme}
+			ontogglesidebar={() => (sidebarOpen = !sidebarOpen)}
+			{sidebarOpen}
 		/>
 		<div class="flex min-h-0 flex-1">
-			<aside
-				class="min-w-[140px] shrink-0"
-				style="width: {treeW}px"
-			>
-				<FileTree
-					files={project.files}
-					assets={project.assets}
-					{activeId}
-					{theme}
-					onselect={(id) => openFile(id)}
-					onadd={onAddFile}
-					onrename={onRenameFile}
-					ondelete={onDeleteFile}
-					onupload={(list) => void onUploadAssets(list)}
-					ondeleteasset={(id) => void onDeleteAsset(id)}
-					ontheme={() => (theme = theme === 'dark' ? 'light' : 'dark')}
-				/>
-			</aside>
-			<Splitter direction="x" ondelta={(d) => (treeW = clamp(treeW + d, 140, 420))} onend={persistPanes} />
+			{#if sidebarOpen}
+				<aside
+					class="min-w-[140px] shrink-0"
+					style="width: {treeW}px"
+				>
+					<FileTree
+						files={project.files}
+						assets={project.assets}
+						{activeId}
+						{theme}
+						onselect={(id) => openFile(id)}
+						onadd={onAddFile}
+						onrename={onRenameFile}
+						ondelete={onDeleteFile}
+						onupload={(list) => void onUploadAssets(list)}
+						ondeleteasset={(id) => void onDeleteAsset(id)}
+						ontheme={() => (theme = theme === 'dark' ? 'light' : 'dark')}
+					/>
+				</aside>
+				<Splitter direction="x" ondelta={onTreeSplitterDelta} onend={persistPanes} />
+			{/if}
 
 			<section class="flex min-w-0 flex-1 flex-col border-b border-paper-200 dark:border-ink-800">
 				<div
@@ -618,9 +716,9 @@
 				</div>
 			</section>
 
-			<Splitter direction="x" ondelta={(d) => (rightW = clamp(rightW - d, 300, 960))} onend={persistPanes} />
+			<Splitter direction="x" ondelta={onRightSplitterDelta} onend={persistPanes} />
 
-			<div class="flex min-w-[300px] shrink-0 flex-col" style="width: {rightW}px">
+			<div class="flex min-w-[280px] shrink-0 flex-col" style="width: {rightW}px">
 				<div class="min-h-0 flex-1">
 					<PreviewPane {doc} {runToken} onconsole={pushConsole} onstatus={onPreviewStatus} />
 				</div>

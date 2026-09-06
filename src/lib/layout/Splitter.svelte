@@ -31,6 +31,7 @@
 	role="separator"
 	aria-orientation={direction === 'x' ? 'vertical' : 'horizontal'}
 	tabindex="-1"
+	style="touch-action: none;"
 	class="group relative shrink-0 {direction === 'x'
 		? 'w-px cursor-col-resize'
 		: 'h-px cursor-row-resize'} bg-black/60 dark:bg-ink-800 {dragging ? 'bg-marker-500' : ''}"
@@ -39,10 +40,13 @@
 	onpointerup={onPointerUp}
 	onpointercancel={onPointerUp}
 >
-	<!-- widened hit area -->
+	<!-- widened hit area for touch and mouse -->
 	<div
+		style="touch-action: none;"
 		class="absolute {direction === 'x'
-			? 'inset-y-0 -left-1 -right-1'
-			: 'inset-x-0 -top-1 -bottom-1'} group-hover:bg-marker-500/40"
+			? 'inset-y-0 -left-2.5 -right-2.5 sm:-left-1.5 sm:-right-1.5'
+			: 'inset-x-0 -top-2.5 -bottom-2.5 sm:-top-1.5 sm:-bottom-1.5'} group-hover:bg-marker-500/40 {dragging
+			? 'bg-marker-500/30'
+			: ''}"
 	></div>
 </div>
