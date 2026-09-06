@@ -15,6 +15,7 @@
 	import Splitter from '$lib/layout/Splitter.svelte';
 	import CommandPalette, { type Command } from '$lib/palette/CommandPalette.svelte';
 	import FileIcon from '$lib/icons/FileIcon.svelte';
+	import AboutModal from '$lib/layout/AboutModal.svelte';
 
 	const PREVIEW_DEBOUNCE_MS = 300;
 	const LOCAL_SAVE_DEBOUNCE_MS = 500;
@@ -30,6 +31,7 @@
 	let doc = $state('');
 	let runToken = $state(0);
 	let paletteOpen = $state(false);
+	let aboutOpen = $state(false);
 	let mobileTab = $state<'files' | 'editor' | 'preview' | 'console'>('editor');
 	let isMobile = $state(false);
 	let sidebarOpen = $state(true);
@@ -170,6 +172,15 @@
 		try {
 			localStorage.removeItem('mc-cloud-link');
 			localStorage.removeItem('mc-cloud-sync');
+		} catch {
+			/* private mode — harmless */
+		}
+
+		// First-time visitor welcome guide
+		try {
+			if (localStorage.getItem('mc-about-seen') !== 'true') {
+				aboutOpen = true;
+			}
 		} catch {
 			/* private mode — harmless */
 		}
@@ -430,6 +441,12 @@
 			title: 'Show console',
 			keywords: 'panel view log',
 			run: () => (mobileTab = 'console')
+		},
+		{
+			id: 'about',
+			title: 'About ManualCode & User Guide',
+			keywords: 'help manual info guide documentation support languages what is',
+			run: () => (aboutOpen = true)
 		}
 	]);
 
@@ -473,6 +490,7 @@
 			ondownload={() => void downloadProject()}
 			ontheme={() => (theme = theme === 'dark' ? 'light' : 'dark')}
 			{theme}
+			onabout={() => (aboutOpen = true)}
 		/>
 		<div class="flex h-9 shrink-0 border-b border-paper-200 bg-paper-100 dark:border-ink-800 dark:bg-ink-900">
 			{#each [['files', '01 Files'], ['editor', '02 Editor'], ['preview', '03 Preview'], ['console', '04 Console']] as [tab, label] (tab)}
@@ -619,6 +637,7 @@
 			{theme}
 			ontogglesidebar={() => (sidebarOpen = !sidebarOpen)}
 			{sidebarOpen}
+			onabout={() => (aboutOpen = true)}
 		/>
 		<div class="flex min-h-0 flex-1">
 			{#if sidebarOpen}
@@ -745,3 +764,6 @@
 {#if paletteOpen}
 	<CommandPalette {commands} onclose={() => (paletteOpen = false)} />
 {/if}
+
+<AboutModal open={aboutOpen} onclose={() => (aboutOpen = false)} />
+

@@ -10,7 +10,8 @@
 		ontheme,
 		theme,
 		ontogglesidebar,
-		sidebarOpen = true
+		sidebarOpen = true,
+		onabout
 	}: {
 		name: string;
 		onnamechange: (name: string) => void;
@@ -21,6 +22,7 @@
 		theme?: ThemeName;
 		ontogglesidebar?: () => void;
 		sidebarOpen?: boolean;
+		onabout?: () => void;
 	} = $props();
 </script>
 
@@ -105,6 +107,17 @@
 				onclick={ontheme}
 			>
 				{theme === 'dark' ? '☀' : '☾'}
+			</button>
+		{/if}
+		{#if onabout}
+			<button
+				type="button"
+				class="flex h-7 w-7 items-center justify-center border border-paper-300 font-mono text-[12px] font-bold text-ink-500 hover:border-marker-500 hover:text-ink-900 dark:border-ink-700 dark:text-ink-400 dark:hover:text-ink-100"
+				title="About ManualCode & User Guide"
+				aria-label="About ManualCode and user guide"
+				onclick={onabout}
+			>
+				?
 			</button>
 		{/if}
 	</div>
