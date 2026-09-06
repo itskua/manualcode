@@ -3,6 +3,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { ProjectAsset, ProjectFile, ThemeName } from '$lib/types';
 	import { sortFiles } from '$lib/project/local-project';
+	import FileIcon from '$lib/icons/FileIcon.svelte';
 
 	let {
 		files,
@@ -378,7 +379,7 @@
 						renameDraft = file.path;
 					}}
 				>
-					<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 text-ink-400 dark:text-ink-600"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M13 2v7h7" /></svg>
+					<FileIcon path={file.path} size={13} class="shrink-0" />
 					<span class="flex-1 truncate">{baseName(file.path)}</span>
 					<div class="items-center gap-0.5 {file.id === activeId ? 'flex' : 'hidden group-hover:flex'}">
 						<button
@@ -417,11 +418,7 @@
 				style="padding-left: {8 + depth * 12}px"
 				title="{asset.path} — {formatSize(asset.size)}"
 			>
-				{#if asset.mime.startsWith('image/')}
-					<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 text-ink-400 dark:text-ink-600"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" /></svg>
-				{:else}
-					<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 text-ink-400 dark:text-ink-600"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M13 2v7h7" /></svg>
-				{/if}
+				<FileIcon path={asset.path} size={13} class="shrink-0" />
 				<span class="flex-1 truncate">{baseName(asset.path)}</span>
 				<span class="hidden text-[10px] text-ink-400 sm:group-hover:block">{formatSize(asset.size)}</span>
 				<button

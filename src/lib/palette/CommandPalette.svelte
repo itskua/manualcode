@@ -1,9 +1,12 @@
 <script lang="ts">
+	import FileIcon from '$lib/icons/FileIcon.svelte';
+
 	export interface Command {
 		id: string;
 		title: string;
 		hint?: string;
 		keywords?: string;
+		filePath?: string;
 		run: () => void;
 	}
 
@@ -79,16 +82,21 @@
 					<li>
 						<button
 							type="button"
-							class="flex w-full items-center justify-between px-4 py-2.5 sm:py-2 text-left text-[13px] {i ===
+							class="flex w-full items-center justify-between gap-2 px-4 py-2.5 sm:py-2 text-left text-[13px] {i ===
 							active
 								? 'bg-marker-500/15 text-ink-900 dark:text-marker-300'
 								: 'text-ink-700 dark:text-ink-300'}"
 							onmouseenter={() => (active = i)}
 							onclick={() => runCommand(command)}
 						>
-							<span>{command.title}</span>
+							<span class="flex min-w-0 items-center gap-2">
+								{#if command.filePath}
+									<FileIcon path={command.filePath} size={14} class="shrink-0" />
+								{/if}
+								<span class="truncate">{command.title}</span>
+							</span>
 							{#if command.hint}
-								<kbd class="text-[11px] text-ink-400 dark:text-ink-500">{command.hint}</kbd>
+								<kbd class="shrink-0 text-[11px] text-ink-400 dark:text-ink-500">{command.hint}</kbd>
 							{/if}
 						</button>
 					</li>

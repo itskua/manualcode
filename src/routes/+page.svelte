@@ -14,6 +14,7 @@
 	import HeaderBar from '$lib/layout/HeaderBar.svelte';
 	import Splitter from '$lib/layout/Splitter.svelte';
 	import CommandPalette, { type Command } from '$lib/palette/CommandPalette.svelte';
+	import FileIcon from '$lib/icons/FileIcon.svelte';
 
 	const PREVIEW_DEBOUNCE_MS = 300;
 	const LOCAL_SAVE_DEBOUNCE_MS = 500;
@@ -370,6 +371,7 @@
 								id: `file:${f.id}`,
 								title: `Go to file: ${f.path}`,
 								keywords: 'open switch',
+								filePath: f.path,
 								run: () => {
 									openFile(f.id);
 									if (isMobile) mobileTab = 'editor';
@@ -521,7 +523,7 @@
 					>
 						{#each openFiles as f (f.id)}
 							<span
-								class="group flex shrink-0 cursor-pointer items-center gap-1 px-2 py-0.5 font-mono text-[11px] {f.id ===
+								class="group flex shrink-0 cursor-pointer items-center gap-1.5 px-2 py-0.5 font-mono text-[11px] {f.id ===
 								activeId
 									? 'bg-marker-500/20 text-marker-700 dark:text-marker-300'
 									: 'text-ink-500 dark:text-ink-400'}"
@@ -534,6 +536,7 @@
 									if (e.button === 1) closeTab(f.id);
 								}}
 							>
+								<FileIcon path={f.path} size={12} class="shrink-0" />
 								<span class="truncate">{f.path}</span>
 								<button
 									type="button"
@@ -647,7 +650,7 @@
 					<span class="pane-label ml-1 mr-2">02 Editor</span>
 					{#each openFiles as f (f.id)}
 						<span
-							class="group flex shrink-0 cursor-pointer items-center gap-1 px-2 py-0.5 font-mono text-[11px] {f.id ===
+							class="group flex shrink-0 cursor-pointer items-center gap-1.5 px-2 py-0.5 font-mono text-[11px] {f.id ===
 							activeId
 								? 'bg-marker-500/20 text-marker-700 dark:text-marker-300'
 								: 'text-ink-500 hover:text-ink-800 dark:text-ink-400 dark:hover:text-ink-100'}"
@@ -660,6 +663,7 @@
 								if (e.button === 1) closeTab(f.id);
 							}}
 						>
+							<FileIcon path={f.path} size={12} class="shrink-0" />
 							<span class="truncate">{f.path}</span>
 							<button
 								type="button"
