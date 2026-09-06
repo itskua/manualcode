@@ -1,0 +1,17 @@
+# .graphifyignore — files tracked by git but excluded from the knowledge graph.
+# Same syntax as .gitignore. Entries here can only exclude MORE than
+# .gitignore (they cannot re-include a .gitignore-excluded file).
+
+# Vendored sql.js (minified bundle — hundreds of noise symbols like a()/c()/e()
+# that drown the graph; see AUDIT.md F3). The wasm binary is excluded too.
+static/sql-wasm.js
+static/*.wasm
+
+# Lockfiles carry no semantic content.
+bun.lock
+
+# Editor config, not project knowledge.
+.vscode/
+
+# graphify's own output (detect already skips it; explicit for clarity).
+graphify-out/

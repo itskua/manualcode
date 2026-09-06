@@ -139,6 +139,19 @@ orphaned dev leftover — safe to `podman rm -f mc-postgres`.)
   `curl -H "Host: editor.itskua.com"` → 200 → orange cloud + Full (Strict).
   Coolify env `HOST=0.0.0.0` recommended.
 
+**Knowledge graph** (graphify, added 2026-09-07)
+- `graphify-out/` holds `graph.json`, `graph.html`, `GRAPH_REPORT.md` (476 nodes,
+  730 edges, 38 communities). Git-ignored (`graphify-out/`); rebuild locally.
+- `.graphifyignore` excludes vendored `static/sql-wasm.js` (+ `*.wasm`),
+  `bun.lock`, `.vscode/` — the minified bundle contributed ~104 noise symbols
+  (`a()`/`c()`/`e()` topped the god-node list) plus every graph integrity
+  warning; pruning cleared both. `node_modules/` was already covered via
+  `.gitignore` (graphify respects it).
+- Refresh: `/graphify update` (incremental, no LLM for code-only changes);
+  full rebuild `/graphify` trips the shrink-guard after pruning, so pass
+  `--force` only when the reduction is verified legitimate. Query without
+  rebuilding: `graphify query "<question>"`.
+
 ## Verification matrix (all passing at last check)
 
 - `bunx svelte-check`: **0 errors**, 2 warnings (FileTree tabindex, `data` state hint).
