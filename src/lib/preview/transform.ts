@@ -58,7 +58,7 @@ function loadSucrase(): Promise<Sucrase> {
 }
 
 function stubError(path: string, detail: string): string {
-	const safe = `${path}: ${detail}`.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, ' ');
+	const safe = `${path}: ${detail}`.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/</g, '\\u003c').replace(/\n/g, ' ');
 	return `console.error('[ManualCode] Could not compile ${safe} — fix the syntax and it will retry.');`;
 }
 

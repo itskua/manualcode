@@ -50,17 +50,53 @@ interface ZipEntry {
 	date: number;
 }
 
+/**
+ * Second-layer Zip Slip guard (F7): `normalizePath` rejects `..` at creation,
+ * but projects stored before the fix may already contain hostile paths.
+ * Sanitize every entry so the archive can never escape the extraction dir.
+ */
+export function sanitizeZipEntry(raw: string): string | null {
+	let p = raw.trim().replace(/\\/g, '/').replace(/^\/+/, '').replace(/^[A-Za-z]:\//, '');
+	try {
+		p = decodeURIComponent(p);
+	} catch {
+		return null;
+	}
+	p = p.replace(/^\/+/, '');
+	const segs = p.split('/').filter((s) => s && s !== '.');
+	const clean: string[] = [];
+	for (const s of segs) {
+		if (s === '..') {
+			if (clean.length === 0) return null; // escapes root → drop entry
+			clean.pop();
+			continue;
+		}
+		if (/[\0-\x1f\x7f]/.test(s) || s.length > 96) return null;
+		clean.push(s);
+	}
+	if (clean.length === 0 || clean.length > 16) return null;
+	const out = clean.join('/');
+	return out.length > 256 ? null : out;
+}
+
 export async function buildProjectZip(project: LocalProject): Promise<Blob> {
 	const encoder = new TextEncoder();
 	const stamp = dosDateTime(new Date());
-	const entries: ZipEntry[] = project.files.map((f) => ({
-		name: new Uint8Array(encoder.encode(f.path)),
-		data: new Uint8Array(encoder.encode(f.content)),
-		...stamp
-	}));
-	for (const a of project.assets) {
+	const entries: ZipEntry[] = [];
+	for (const f of project.files) {
+		const safe = sanitizeZipEntry(f.path);
+		if (!safe) continue; // drop hostile/legacy paths rather than emitting `../`
 		entries.push({
-			name: new Uint8Array(encoder.encode(a.path)),
+			name: new Uint8Array(encoder.encode(safe)),
+			data: new Uint8Array(encoder.encode(f.content)),
+			...stamp
+		});
+	}
+	for (const a of project.assets) {
+		const safe = sanitizeZipEntry(a.path);
+		if (!safe) continue;
+		entries.push({
+			name: new Uint8Array(encoder.encode(safe)),
 			data: new Uint8Array(await a.blob.arrayBuffer()),
 			...stamp
 		});

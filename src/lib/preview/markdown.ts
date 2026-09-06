@@ -395,25 +395,120 @@ function processAdvancedGfm(raw: string, marked: Marked): string {
  * Compiles raw markdown into sanitized HTML with full GitHub Flavored Markdown
  * formatting, including syntax highlighted code blocks, KaTeX math, alert callouts,
  * task lists, footnotes, tables, and autolinks.
+ *
+ * SECURITY (F6): this HTML lands in the PRIVILEGED app document (not the
+ * sandbox), so the profile is deny-by-default for app-abusable capabilities:
+ * - `style` attributes are stripped (blocks `position:fixed` overlay phishing;
+ *   KaTeX still renders via classes from the bundled stylesheet).
+ * - `<form>` (+ `action`/`formaction`) is stripped (blocks credential harvest
+ *   under the trusted app URL).
+ * - External `<img>` (`http(s)://`, `//`) is stripped (blocks tracking pixels;
+ *   `data:`/relative images still render). External `<a href>` is kept but
+ *   forced to `target=_blank rel=noopener` (user click still required).
+ * - Active/embedding tags (`iframe/object/embed/link/meta/base/style/form`)
+ *   are stripped. The sandbox pipeline (`compileMd`, unsanitized) is
+ *   unchanged — rich embeds still work in the isolated preview iframe.
+ * - `<input>` is restricted to disabled checkboxes (task lists); text,
+ *   password, submit, and button inputs are removed.
  */
 export async function renderMarkdown(md: string): Promise<string> {
 	const dirty = processAdvancedGfm(md, markedEngine);
 	const dompurifyMod = await import('dompurify');
 	const exported =
 		(dompurifyMod as unknown as { default?: unknown }).default ?? dompurifyMod;
-	const purify =
+	const purify = (
 		typeof exported === 'function' &&
 		typeof (exported as { sanitize?: unknown }).sanitize !== 'function'
-			? (exported as (w: typeof window) => { sanitize: (s: string, o?: object) => string })(window)
-			: (exported as { sanitize: (s: string, o?: object) => string });
+			? (exported as (w: typeof window) => {
+					sanitize: (s: string, o?: object) => string;
+					addHook?: (h: string, cb: (...a: any[]) => void) => void;
+				})(window)
+			: (exported as {
+					sanitize: (s: string, o?: object) => string;
+					addHook?: (h: string, cb: (...a: any[]) => void) => void;
+				})
+	) as {
+		sanitize: (s: string, o?: object) => string;
+		addHook?: (h: string, cb: (...a: any[]) => void) => void;
+	};
+
+	// Install element/attribute guards once per DOMPurify instance (F6).
+	const guard = purify as unknown as {
+		__mcGuardsInstalled?: boolean;
+		addHook?: (hook: string, cb: (...args: any[]) => void) => void;
+	};
+	if (!guard.__mcGuardsInstalled && typeof guard.addHook === 'function') {
+		guard.addHook('uponSanitizeElement', (node: Element) => {
+			const tag = (node.tagName || '').toLowerCase();
+			if (tag === 'input') {
+				const type = (node.getAttribute('type') || '').toLowerCase();
+				// Task-list checkboxes only; everything else goes.
+				if (type !== 'checkbox') {
+					node.parentNode?.removeChild(node);
+					return;
+				}
+				node.setAttribute('disabled', '');
+				node.removeAttribute('formaction');
+				node.removeAttribute('form');
+			}
+			if (tag === 'a') {
+				const href = node.getAttribute('href') || '';
+				if (/^(https?:)?\/\//i.test(href)) {
+					node.setAttribute('target', '_blank');
+					node.setAttribute('rel', 'noopener noreferrer');
+				}
+			}
+		});
+		guard.addHook('uponSanitizeAttribute', (node: Element, data: { attrName: string; attrValue: string; keepAttr: boolean }) => {
+			const tag = (node.tagName || '').toLowerCase();
+			if (data.attrName === 'srcset') {
+				data.keepAttr = false; // responsive external candidates; src hook covers src
+				return;
+			}
+			if ((tag === 'img' || tag === 'source') && data.attrName === 'src') {
+				// Block external auto-load beacons; keep data:/blob:/relative.
+				if (/^(https?:)?\/\//i.test(data.attrValue.trim())) data.keepAttr = false;
+				return;
+			}
+			if ((tag === 'video' || tag === 'audio') && (data.attrName === 'src' || data.attrName === 'poster')) {
+				if (/^(https?:)?\/\//i.test(data.attrValue.trim())) data.keepAttr = false;
+			}
+		});
+		try {
+			guard.__mcGuardsInstalled = true;
+		} catch {
+			/* non-extensible instance — hooks still apply to this call */
+		}
+	}
 
 	return purify.sanitize(dirty, {
 		USE_PROFILES: { html: true, svg: true, mathMl: true },
+		FORBID_TAGS: [
+			'form',
+			'style',
+			'iframe',
+			'object',
+			'embed',
+			'link',
+			'meta',
+			'base',
+			'script',
+			'noscript',
+			'template',
+			'slot',
+			'video',
+			'audio',
+			'source',
+			'track'
+		],
+		FORBID_ATTR: ['style', 'action', 'formaction', 'xlink:href', 'poster', 'srcset'],
 		ADD_TAGS: ['input', 'section', 'details', 'summary', 'mark', 'kbd', 'sub', 'sup', 'u'],
 		ADD_ATTR: [
 			'type',
 			'checked',
 			'disabled',
+			'target',
+			'rel',
 			'data-footnote-ref',
 			'data-footnote-backref',
 			'data-footnotes',

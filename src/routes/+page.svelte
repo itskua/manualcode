@@ -16,6 +16,14 @@
 	import CommandPalette, { type Command } from '$lib/palette/CommandPalette.svelte';
 	import FileIcon from '$lib/icons/FileIcon.svelte';
 	import AboutModal from '$lib/layout/AboutModal.svelte';
+	import SqlResults from '$lib/sql/SqlResults.svelte';
+	import {
+		executeSql,
+		resetSqlDatabase,
+		getSqlSchema,
+		type SqlExecutionOutcome,
+		type TableSchema
+	} from '$lib/sql/engine';
 
 	const PREVIEW_DEBOUNCE_MS = 300;
 	const LOCAL_SAVE_DEBOUNCE_MS = 500;
@@ -39,8 +47,17 @@
 	// hidden so cursor + undo history survive the switch.
 	let mdPreview = $state(false);
 
+	// Dedicated SQL engine state
+	let sqlOutcome = $state<SqlExecutionOutcome | null>(null);
+	let sqlSchemas = $state<TableSchema[]>([]);
+	let sqlRunning = $state(false);
+
 	function isMarkdown(path: string): boolean {
 		return /\.(md|markdown)$/i.test(path);
+	}
+
+	function isSql(path: string): boolean {
+		return /\.sql$/i.test(path);
 	}
 
 	// pane sizing (desktop)
@@ -196,8 +213,11 @@
 		const t = theme;
 		document.documentElement.classList.toggle('dark', t === 'dark');
 		localStorage.setItem('mc-theme', t);
-		// non-sensitive cookie so SSR can render the right class on next load
-		document.cookie = `mc-theme=${t}; Path=/; Max-Age=31536000; SameSite=Lax`;
+		// non-sensitive cookie so SSR can render the right class on next load.
+		// Strict light/dark validation lives server-side (+layout.server.ts).
+		// Secure only on HTTPS (F10) — localhost dev stays HTTP.
+		const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+		document.cookie = `mc-theme=${t}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
 	});
 
 	// --- console ---------------------------------------------------------------
@@ -245,6 +265,46 @@
 			})
 			.catch((err) => pushConsole('error', [`Preview build failed: ${err}`]));
 		if (isMobile) mobileTab = 'preview';
+	}
+
+	async function runSqlQuery() {
+		if (!activeFile || !isSql(activeFile.path)) return;
+		sqlRunning = true;
+		try {
+			sqlOutcome = await executeSql(activeFile.content);
+			sqlSchemas = await getSqlSchema();
+			if (!sqlOutcome.success) {
+				pushConsole('error', [`[SQL Error] ${sqlOutcome.error}`]);
+			} else if (sqlOutcome.results.length > 0) {
+				pushConsole('info', [
+					`[SQL Success] ${sqlOutcome.results.length} result set(s) (${sqlOutcome.durationMs}ms)`
+				]);
+			} else {
+				pushConsole('info', [`[SQL Success] Statement executed in ${sqlOutcome.durationMs}ms`]);
+			}
+		} catch (err: any) {
+			pushConsole('error', [`[SQL Exception] ${err.message || err}`]);
+		} finally {
+			sqlRunning = false;
+		}
+		if (isMobile) mobileTab = 'preview';
+	}
+
+	async function resetSqlDb() {
+		await resetSqlDatabase();
+		sqlOutcome = null;
+		sqlSchemas = [];
+		pushConsole('info', ['[SQL] In-memory SQLite database reset.']);
+	}
+
+	function clearSqlResults() {
+		sqlOutcome = null;
+	}
+
+	function onQuickSqlQuery(q: string) {
+		if (!activeFile || !isSql(activeFile.path)) return;
+		activeFile.content = `${activeFile.content.trim()}\n\n${q}`;
+		void runSqlQuery();
 	}
 
 	function onPreviewStatus(status: PreviewStatus) {
@@ -326,6 +386,13 @@
 			const result = await addAsset(project, file);
 			if (result.ok) {
 				pushConsole('system', [`Uploaded ${result.asset.path} (${result.asset.size} bytes).`]);
+				// F8: one-time notice — huge assets still save, but the live
+				// preview skips inlining them (see build-doc budgets).
+				if (result.asset.size > 8 * 1024 * 1024) {
+					pushConsole('warn', [
+						`${result.asset.path} exceeds the 8 MB live-preview inline budget and will show as missing in the preview — download the .zip for full fidelity.`
+					]);
+				}
 			} else {
 				pushConsole('warn', [result.error]);
 			}
@@ -373,6 +440,23 @@
 									title: mdPreview ? 'Show markdown source' : 'Preview rendered markdown',
 									keywords: 'render write preview',
 									run: () => (mdPreview = !mdPreview)
+								} satisfies Command
+							]
+						: []),
+					...(activeFile && isSql(activeFile.path)
+						? [
+								{
+									id: 'sql-run',
+									title: 'Execute SQL query',
+									hint: 'Ctrl/Cmd+Enter',
+									keywords: 'run query execute database sqlite sql',
+									run: () => void runSqlQuery()
+								} satisfies Command,
+								{
+									id: 'sql-reset',
+									title: 'Reset SQLite database',
+									keywords: 'database reset drop clear tables in-memory sql',
+									run: () => void resetSqlDb()
 								} satisfies Command
 							]
 						: []),
@@ -460,7 +544,11 @@
 			paletteOpen = true;
 		} else if (mod && event.key === 'Enter') {
 			event.preventDefault();
-			runNow();
+			if (activeFile && isSql(activeFile.path)) {
+				void runSqlQuery();
+			} else {
+				runNow();
+			}
 		} else if (mod && event.key.toLowerCase() === 's') {
 			event.preventDefault();
 			void saveNow();
@@ -594,6 +682,20 @@
 								</button>
 							</div>
 						{/if}
+						{#if activeFile && isSql(activeFile.path)}
+							<div class="ml-auto flex shrink-0 items-center gap-1.5">
+								<button
+									type="button"
+									class="flex items-center gap-1 rounded bg-marker-500 px-2 py-0.5 text-[11px] font-semibold text-ink-950 hover:bg-marker-400 disabled:opacity-50"
+									title="Execute SQL (Ctrl+Enter / Cmd+Enter)"
+									onclick={runSqlQuery}
+									disabled={sqlRunning}
+								>
+									<span>▶ Run</span>
+									<span class="hidden text-[10px] font-normal opacity-80 sm:inline">(Ctrl+Enter)</span>
+								</button>
+							</div>
+						{/if}
 					</div>
 					<div class="min-h-0 flex-1">
 						{#if activeFile}
@@ -618,7 +720,19 @@
 					</div>
 				</div>
 			{:else if mobileTab === 'preview'}
-				<PreviewPane {doc} {runToken} onconsole={pushConsole} onstatus={onPreviewStatus} />
+				{#if activeFile && isSql(activeFile.path)}
+					<SqlResults
+						outcome={sqlOutcome}
+						schemas={sqlSchemas}
+						isRunning={sqlRunning}
+						onrun={runSqlQuery}
+						onreset={resetSqlDb}
+						onclear={clearSqlResults}
+						onquickquery={onQuickSqlQuery}
+					/>
+				{:else}
+					<PreviewPane {doc} {runToken} onconsole={pushConsole} onstatus={onPreviewStatus} />
+				{/if}
 			{:else}
 				<ConsolePanel {entries} onclear={() => (entries = [])} />
 			{/if}
@@ -722,6 +836,20 @@
 							</button>
 						</div>
 					{/if}
+					{#if activeFile && isSql(activeFile.path)}
+						<div class="ml-auto flex shrink-0 items-center gap-1.5">
+							<button
+								type="button"
+								class="flex items-center gap-1 rounded bg-marker-500 px-2 py-0.5 text-[11px] font-semibold text-ink-950 hover:bg-marker-400 disabled:opacity-50"
+								title="Execute SQL (Ctrl+Enter / Cmd+Enter)"
+								onclick={runSqlQuery}
+								disabled={sqlRunning}
+							>
+								<span>▶ Run</span>
+								<span class="hidden text-[10px] font-normal opacity-80 sm:inline">(Ctrl+Enter)</span>
+							</button>
+						</div>
+					{/if}
 				</div>
 				<div class="min-h-0 flex-1">
 					{#if activeFile}
@@ -743,7 +871,19 @@
 
 			<div class="flex min-w-[280px] shrink-0 flex-col" style="width: {rightW}px">
 				<div class="min-h-0 flex-1">
-					<PreviewPane {doc} {runToken} onconsole={pushConsole} onstatus={onPreviewStatus} />
+					{#if activeFile && isSql(activeFile.path)}
+						<SqlResults
+							outcome={sqlOutcome}
+							schemas={sqlSchemas}
+							isRunning={sqlRunning}
+							onrun={runSqlQuery}
+							onreset={resetSqlDb}
+							onclear={clearSqlResults}
+							onquickquery={onQuickSqlQuery}
+						/>
+					{:else}
+						<PreviewPane {doc} {runToken} onconsole={pushConsole} onstatus={onPreviewStatus} />
+					{/if}
 				</div>
 				<Splitter
 					direction="y"

@@ -1,4 +1,12 @@
 import { BRIDGE_SOURCE } from '$lib/preview/bridge';
+import {
+	PUG_CLIENT_PREFIX,
+	buildPugDoc,
+	buildPugErrorDoc,
+	buildSvgDoc,
+	buildPythonDoc,
+	buildLuaDoc
+} from '$lib/preview/runners';
 import type { ProjectFile } from '$lib/types';
 
 /**
@@ -37,6 +45,15 @@ export function buildPreviewDoc(
 
 	let doc: string;
 	if (entry) {
+		// Pug entries execute ONLY in the sandbox (F1). preprocess.ts emits
+		// PUG_CLIENT_PREFIX + compileClient source without running user code;
+		// the template runs inside buildPugDoc's sandboxed document.
+		if (entry.path.toLowerCase().endsWith('.pug')) {
+			if (entry.content.startsWith(PUG_CLIENT_PREFIX)) {
+				return buildPugDoc(entry.content.slice(PUG_CLIENT_PREFIX.length), bridge, entry.path);
+			}
+			return buildPugErrorDoc('template did not compile — see console for details.', bridge, entry.path);
+		}
 		doc = entry.content;
 		// Detect manual refs BEFORE inlining replaces the <link>/<script> tags.
 		const manualCss = hasResolvableStylesheet(doc, files);
@@ -46,6 +63,32 @@ export function buildPreviewDoc(
 		doc = inlineScripts(doc, files);
 		doc = autoAttachConventional(doc, files, assetUrls, { css: manualCss, js: manualJs });
 	} else {
+		// Non-HTML standalone runners (Python, Lua, SVG):
+		// Note: SQL is intentionally excluded from auto-preview; it runs on-demand in the dedicated SQL editor.
+		const hasConventionalJs = files.some((f) => AUTO_JS_EXT_RE.test(f.path));
+		if (!hasConventionalJs) {
+			const pyEntry =
+				files.find((f) => baseName(f.path) === 'main.py' || baseName(f.path) === 'index.py' || baseName(f.path) === 'app.py') ??
+				files.find((f) => f.path.toLowerCase().endsWith('.py'));
+			if (pyEntry) {
+				return buildPythonDoc(pyEntry, files, bridge);
+			}
+
+			const luaEntry =
+				files.find((f) => baseName(f.path) === 'main.lua' || baseName(f.path) === 'index.lua' || baseName(f.path) === 'script.lua') ??
+				files.find((f) => f.path.toLowerCase().endsWith('.lua'));
+			if (luaEntry) {
+				return buildLuaDoc(luaEntry, files, bridge);
+			}
+
+			const svgEntry =
+				files.find((f) => baseName(f.path) === 'index.svg' || baseName(f.path) === 'logo.svg' || baseName(f.path) === 'icon.svg') ??
+				files.find((f) => f.path.toLowerCase().endsWith('.svg'));
+			if (svgEntry) {
+				return buildSvgDoc(svgEntry, bridge);
+			}
+		}
+
 		const css = files.filter((f) => CSS_LIKE_RE.test(f.path)).map((f) => f.content).join('\n\n');
 		const js = files
 			.filter((f) => AUTO_JS_EXT_RE.test(f.path))
@@ -56,6 +99,7 @@ export function buildPreviewDoc(
 		doc = rewriteAssetRefs(doc, assetUrls);
 	}
 
+	doc = injectInlineRunners(doc);
 	doc = hoistImportMaps(doc);
 	doc = injectBridge(doc, bridge);
 	// Charset last so it lands ahead of the ~3KB bridge (browsers ignore a
@@ -66,23 +110,69 @@ export function buildPreviewDoc(
 
 const dataUrlCache = new Map<string, string>();
 
+// Preview budgets (F8): data-URLs inflate +33% and land in a single srcdoc
+// string, so huge assets are skipped in the live preview (the file itself is
+// untouched — download the .zip for full fidelity). data: URLs are required
+// here because blob: URLs are origin-bound to the parent and unreachable
+// from the sandboxed opaque-origin frame.
+const PREVIEW_INLINE_LIMIT = 8 * 1024 * 1024; // 8 MB per asset
+const PREVIEW_TOTAL_LIMIT = 48 * 1024 * 1024; // 48 MB all inlined assets
+const DATA_URL_CACHE_MAX = 50; // LRU: oldest identity evicted first
+
+/** Per-asset preview inline budget, mirrored in the upload notice (F8). */
+export const PREVIEW_INLINE_MB = 8;
+
+function cacheSet(key: string, value: string) {
+	// Refresh recency, then evict oldest beyond budget.
+	dataUrlCache.delete(key);
+	dataUrlCache.set(key, value);
+	while (dataUrlCache.size > DATA_URL_CACHE_MAX) {
+		const oldest = dataUrlCache.keys().next().value;
+		if (oldest === undefined) break;
+		dataUrlCache.delete(oldest);
+	}
+}
+
+/** Skipped preview assets from the last `assetDataUrls` call (for console notes). */
+export const skippedPreviewAssets: string[] = [];
+
 /** Convert project assets to data: URLs, cached per asset identity. */
 export async function assetDataUrls(
 	assets: Array<{ id: string; path: string; blob: Blob; updatedAt: number; size: number }>
 ): Promise<Map<string, string>> {
 	const map = new Map<string, string>();
+	skippedPreviewAssets.length = 0;
+	let total = 0;
 	for (const asset of assets) {
+		if (asset.size > PREVIEW_INLINE_LIMIT) {
+			skippedPreviewAssets.push(asset.path);
+			continue;
+		}
+		if (total + asset.size > PREVIEW_TOTAL_LIMIT) {
+			skippedPreviewAssets.push(asset.path);
+			continue;
+		}
 		const cacheKey = `${asset.id}:${asset.updatedAt}:${asset.size}`;
 		let dataUrl = dataUrlCache.get(cacheKey);
-		if (!dataUrl) {
-			dataUrl = await new Promise<string>((resolve, reject) => {
-				const reader = new FileReader();
-				reader.onload = () => resolve(String(reader.result));
-				reader.onerror = () => reject(reader.error);
-				reader.readAsDataURL(asset.blob);
-			});
+		if (dataUrl) {
+			// Refresh LRU recency on hit.
+			dataUrlCache.delete(cacheKey);
 			dataUrlCache.set(cacheKey, dataUrl);
+		} else {
+			try {
+				dataUrl = await new Promise<string>((resolve, reject) => {
+					const reader = new FileReader();
+					reader.onload = () => resolve(String(reader.result));
+					reader.onerror = () => reject(reader.error);
+					reader.readAsDataURL(asset.blob);
+				});
+			} catch {
+				skippedPreviewAssets.push(asset.path);
+				continue;
+			}
+			cacheSet(cacheKey, dataUrl);
 		}
+		total += asset.size;
 		map.set(normalizeRef(asset.path), dataUrl);
 	}
 	return map;
@@ -200,8 +290,9 @@ function hasNonJsExtension(path: string): boolean {
 }
 
 function stubScript(src: string, message: string): string {
-	const safe = src.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-	return `<script data-manualcode-note="skipped ${escapeJs(src)}">\nconsole.error('[ManualCode] ${message} (file: ${safe})');\n<\/script>`;
+	const safe = src.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/</g, '\\u003c');
+	const safeMsg = message.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/</g, '\\u003c').replace(/\n/g, ' ');
+	return `<script data-manualcode-note="skipped ${escapeJs(src)}">\nconsole.error('[ManualCode] ${safeMsg} (file: ${safe})');\n<\/script>`;
 }
 
 /**
@@ -425,4 +516,33 @@ function hoistImportMaps(doc: string): string {
 	if (HEAD_RE.test(doc)) return doc.replace(HEAD_RE, (m) => `${m}\n${block}`);
 	if (HTML_RE.test(doc)) return doc.replace(HTML_RE, (m) => `${m}\n${block}`);
 	return `${block}\n${doc}`;
+}
+
+/**
+ * Injects in-browser runtime loaders when explicit non-JS script types
+ * (e.g. <script type="text/python">) are present in the entry HTML document.
+ */
+function injectInlineRunners(doc: string): string {
+	let enriched = doc;
+	if (doc.includes('type="text/python"') || doc.includes("type='text/python'")) {
+		const pyHelper = `<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"><\\/script>
+<script>
+window.addEventListener('DOMContentLoaded', async () => {
+	if (typeof loadPyodide !== 'function') return;
+	try {
+		const py = await loadPyodide();
+		const scripts = document.querySelectorAll('script[type="text/python"]');
+		for (const s of scripts) {
+			await py.runPythonAsync(s.textContent || '');
+		}
+	} catch (e) {
+		console.error('[ManualCode Python Error]', e);
+	}
+});
+<\\/script>`;
+		enriched = BODY_CLOSE_RE.test(enriched)
+			? enriched.replace(BODY_CLOSE_RE, () => `${pyHelper}\n</body>`)
+			: `${enriched}\n${pyHelper}`;
+	}
+	return enriched;
 }

@@ -80,7 +80,58 @@
 
 	// Message listener must be active before the first doc is written, so this
 	// effect is declared before the srcdoc effect below.
+	//
+	// SECURITY (F4): rate-limit + batch console messages. A malicious or
+	// accidental `setInterval(() => console.log("x".repeat(2000)), 0)` would
+	// otherwise flood the parent with postMessages and hang the workbench
+	// (each message triggered a Svelte state update). Policy: 100 msgs/s
+	// sustained, 200 burst, 200 KB/s; excess is dropped with accounting and a
+	// single "N messages dropped" system entry. Delivery is batched through
+	// requestAnimationFrame so the Refresh kill-switch stays usable under flood.
 	$effect(() => {
+		const MAX_PER_SECOND = 100;
+		const BURST = 200;
+		const MAX_BYTES_PER_SECOND = 200_000;
+		const WINDOW_MS = 1000;
+
+		let windowStart = 0;
+		let windowCount = 0;
+		let windowBytes = 0;
+		let dropped = 0;
+		let queue: Array<{ level: ConsoleLevel; parts: string[] }> = [];
+		let flushScheduled = false;
+
+		function scheduleFlush() {
+			if (flushScheduled) return;
+			flushScheduled = true;
+			const flush = () => {
+				flushScheduled = false;
+				if (queue.length === 0 && dropped === 0) return;
+				const batch = queue;
+				queue = [];
+				for (const m of batch) {
+					try {
+						onconsole(m.level, m.parts);
+					} catch {
+						/* console must never break preview */
+					}
+				}
+				if (dropped > 0) {
+					const n = dropped;
+					dropped = 0;
+					try {
+						onconsole('system', [
+							`[…${n} console message${n === 1 ? '' : 's'} dropped (rate limit: ${MAX_PER_SECOND}/s, burst ${BURST}) — Refresh preview to stop the flood.]`
+						]);
+					} catch {
+						/* ignore */
+					}
+				}
+			};
+			if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flush);
+			else setTimeout(flush, 0);
+		}
+
 		const handler = (event: MessageEvent) => {
 			if (!iframe || event.source !== iframe.contentWindow) return;
 			// sandbox="allow-scripts" (no allow-same-origin) gives the frame an
@@ -102,7 +153,31 @@
 				const level: ConsoleLevel = known.includes(String(data.level))
 					? (data.level as ConsoleLevel)
 					: 'log';
-				onconsole(level, data.parts.map((p) => String(p)));
+				const parts = data.parts.map((p) => String(p));
+				// Rate-limit accounting (F4). `ready` pings bypass this path.
+				const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+				if (now - windowStart >= WINDOW_MS) {
+					windowStart = now;
+					windowCount = 0;
+					windowBytes = 0;
+				}
+				let bytes = 0;
+				for (const p of parts) bytes += p.length;
+				if (windowCount >= BURST || windowBytes + bytes > MAX_BYTES_PER_SECOND) {
+					dropped += 1;
+					scheduleFlush(); // ensure the drop notice is delivered
+					return;
+				}
+				windowCount += 1;
+				windowBytes += bytes;
+				queue.push({ level, parts });
+				// Bound memory even within limits: drop oldest queued batch tail.
+				if (queue.length > BURST * 2) {
+					const excess = queue.length - BURST * 2;
+					dropped += excess;
+					queue.splice(0, excess);
+				}
+				scheduleFlush();
 			}
 		};
 		window.addEventListener('message', handler);
@@ -132,15 +207,29 @@
 		iframe.srcdoc = next;
 	});
 
-	function openInNewTab() {
+	function downloadPreviewHtml() {
 		if (!currentSrcDoc) return;
-		// charset is load-bearing: without it the blob tab decodes as
-		// windows-1252 and every non-ASCII glyph mojibakes (srcdoc panes are
-		// always UTF-8 by spec, which is why only the new tab broke).
-		const blob = new Blob([currentSrcDoc], { type: 'text/html;charset=utf-8' });
+		// SECURITY (F2): the previous implementation opened the preview via a
+		// blob: URL in a new tab. Blob URLs inherit the app origin, so preview
+		// JavaScript would gain full access to IndexedDB / localStorage —
+		// a sandbox escape. Downloading instead saves the document to disk;
+		// opened via file:// it has no access to app-origin storage, while the
+		// live preview stays confined in sandbox="allow-scripts" (opaque origin).
+		// The console bridge is stripped from the export: it targets the live
+		// parent origin and is meaningless (and noisy) in a saved file.
+		const stripped = currentSrcDoc.replace(/<script>[\s\S]*?manualcode-preview[\s\S]*?<\/script\s*>/, '');
+		const blob = new Blob([stripped], { type: 'text/html;charset=utf-8' });
 		const url = URL.createObjectURL(blob);
-		window.open(url, '_blank', 'noopener');
-		setTimeout(() => URL.revokeObjectURL(url), 60_000);
+		try {
+			const a = document.createElement('a');
+			a.href = url;
+			a.download = 'manualcode-preview.html';
+			document.body.appendChild(a);
+			a.click();
+			a.remove();
+		} finally {
+			setTimeout(() => URL.revokeObjectURL(url), 60_000);
+		}
 	}
 
 	const VIEWPORTS: Array<{ id: PreviewViewport; label: string }> = [
@@ -183,12 +272,12 @@
 		<button
 			type="button"
 			class="flex shrink-0 items-center gap-1 px-1.5 py-0.5 text-[11px] text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100"
-			title="Open preview in a new tab"
-			aria-label="Open preview in a new tab"
-			onclick={openInNewTab}
+			title="Download preview as .html (sandboxed export)"
+			aria-label="Download preview as HTML file"
+			onclick={downloadPreviewHtml}
 		>
-			<span>↗</span>
-			<span class="hidden sm:inline">New tab</span>
+			<span>⭳</span>
+			<span class="hidden sm:inline">Export</span>
 		</button>
 	</div>
 

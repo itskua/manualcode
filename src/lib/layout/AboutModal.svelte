@@ -99,9 +99,9 @@
 					</h2>
 					<div class="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-[12px]">
 						<div class="border border-paper-200 bg-paper-100/60 p-2.5 dark:border-ink-800 dark:bg-ink-850/60">
-							<div class="font-bold text-ink-900 dark:text-ink-100">Markup</div>
-							<div class="text-ink-500 dark:text-ink-400">HTML5 · Pug templates</div>
-							<div class="mt-1 text-[11px] text-ink-400 dark:text-ink-500">Pug compiles automatically to standard HTML.</div>
+							<div class="font-bold text-ink-900 dark:text-ink-100">Markup & Graphics</div>
+							<div class="text-ink-500 dark:text-ink-400">HTML5 · Pug · SVG Vector</div>
+							<div class="mt-1 text-[11px] text-ink-400 dark:text-ink-500">Pug compiles to HTML. SVG renders on a transparency canvas.</div>
 						</div>
 
 						<div class="border border-paper-200 bg-paper-100/60 p-2.5 dark:border-ink-800 dark:bg-ink-850/60">
@@ -112,13 +112,19 @@
 
 						<div class="border border-paper-200 bg-paper-100/60 p-2.5 dark:border-ink-800 dark:bg-ink-850/60">
 							<div class="font-bold text-ink-900 dark:text-ink-100">Scripts & Frameworks</div>
-							<div class="text-ink-500 dark:text-ink-400">JavaScript · TypeScript · JSX · TSX</div>
-							<div class="mt-1 text-[11px] text-ink-400 dark:text-ink-500">Ultra-fast compilation powered by in-browser Sucrase.</div>
+							<div class="text-ink-500 dark:text-ink-400">JavaScript · TypeScript · JSX · TSX · Svelte</div>
+							<div class="mt-1 text-[11px] text-ink-400 dark:text-ink-500">Fast Sucrase transpilation plus native Svelte 5 compilation.</div>
 						</div>
 
 						<div class="border border-paper-200 bg-paper-100/60 p-2.5 dark:border-ink-800 dark:bg-ink-850/60">
+							<div class="font-bold text-ink-900 dark:text-ink-100">WASM & Database</div>
+							<div class="text-ink-500 dark:text-ink-400">Python · SQLite SQL · Lua</div>
+							<div class="mt-1 text-[11px] text-ink-400 dark:text-ink-500">In-browser Pyodide, dedicated SQLite workbench, and Fengari Lua.</div>
+						</div>
+
+						<div class="border border-paper-200 bg-paper-100/60 p-2.5 dark:border-ink-800 dark:bg-ink-850/60 sm:col-span-2">
 							<div class="font-bold text-ink-900 dark:text-ink-100">Documents & Math</div>
-							<div class="text-ink-500 dark:text-ink-400">Markdown (.md) · KaTeX Math</div>
+							<div class="text-ink-500 dark:text-ink-400">Markdown (.md) · KaTeX Math Equations</div>
 							<div class="mt-1 text-[11px] text-ink-400 dark:text-ink-500">Full GitHub Markdown stylesheet with real LaTeX equation rendering.</div>
 						</div>
 					</div>
