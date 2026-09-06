@@ -666,11 +666,8 @@
 		<HeaderBar
 			name={project.name}
 			onnamechange={(n) => (project!.name = n)}
-			onpalette={() => (paletteOpen = true)}
 			onsave={() => void saveNow()}
 			ondownload={() => void downloadProject()}
-			ontheme={() => (theme = theme === 'dark' ? 'light' : 'dark')}
-			{theme}
 			onabout={() => (aboutOpen = true)}
 		/>
 		<div class="flex h-9 shrink-0 border-b border-paper-200 bg-paper-100 dark:border-ink-800 dark:bg-ink-900">
@@ -838,11 +835,8 @@
 		<HeaderBar
 			name={project.name}
 			onnamechange={(n) => (project!.name = n)}
-			onpalette={() => (paletteOpen = true)}
 			onsave={() => void saveNow()}
 			ondownload={() => void downloadProject()}
-			ontheme={() => (theme = theme === 'dark' ? 'light' : 'dark')}
-			{theme}
 			ontogglesidebar={() => (sidebarOpen = !sidebarOpen)}
 			{sidebarOpen}
 			onabout={() => (aboutOpen = true)}

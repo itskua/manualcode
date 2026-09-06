@@ -1,25 +1,17 @@
 <script lang="ts">
-	import type { ThemeName } from '$lib/types';
-
 	let {
 		name,
 		onnamechange,
-		onpalette,
 		onsave,
 		ondownload,
-		ontheme,
-		theme,
 		ontogglesidebar,
 		sidebarOpen = true,
 		onabout
 	}: {
 		name: string;
 		onnamechange: (name: string) => void;
-		onpalette: () => void;
 		onsave?: () => void;
 		ondownload?: () => void;
-		ontheme?: () => void;
-		theme?: ThemeName;
 		ontogglesidebar?: () => void;
 		sidebarOpen?: boolean;
 		onabout?: () => void;
@@ -65,17 +57,6 @@
 	</div>
 
 	<div class="flex shrink-0 items-center gap-1 sm:gap-1.5">
-		<button
-			type="button"
-			class="flex h-7 items-center justify-center gap-1.5 border border-paper-300 px-2 text-[11px] text-ink-500 hover:border-marker-500 hover:text-ink-900 sm:w-40 md:w-56 dark:border-ink-700 dark:text-ink-400 dark:hover:text-ink-100"
-			onclick={onpalette}
-			title="Search & commands (Ctrl/Cmd+K)"
-			aria-label="Search files and commands"
-		>
-			<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0"><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.3-4.3" /></svg>
-			<span class="hidden flex-1 truncate text-left opacity-70 sm:inline">Search…</span>
-			<span class="hidden font-mono text-[10px] opacity-70 md:inline">⌘K</span>
-		</button>
 		{#if onsave}
 			<button
 				type="button"
@@ -96,17 +77,6 @@
 			>
 				<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 sm:hidden"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
 				<span class="hidden sm:inline">Download</span>
-			</button>
-		{/if}
-		{#if ontheme}
-			<button
-				type="button"
-				class="flex h-7 w-7 items-center justify-center border border-paper-300 text-[11px] text-ink-500 hover:border-marker-500 hover:text-ink-900 dark:border-ink-700 dark:text-ink-400 dark:hover:text-ink-100"
-				title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-				aria-label="Toggle dark/light theme"
-				onclick={ontheme}
-			>
-				{theme === 'dark' ? '☀' : '☾'}
 			</button>
 		{/if}
 		{#if onabout}

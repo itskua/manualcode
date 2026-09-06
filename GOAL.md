@@ -38,7 +38,9 @@ orphaned dev leftover — safe to `podman rm -f mc-postgres`.)
 **Workbench shell** (`src/routes/+page.svelte`, `HeaderBar`, `Splitter`, `CommandPalette`)
 - Universal device compatibility: phone (320px–430px), tablet (768px–1024px), desktop (1280px+).
 - 4 resizable desktop panes with collapsible sidebar toggle / 4-tab mobile layout (`01 Files`, `02 Editor`, `03 Preview`, `04 Console`).
-- Header: search box (palette trigger) → yellow Save box → bordered Download box → theme toggle (`☀`/`☾`).
+- Header: project name → yellow Save box → bordered Download box → ? guide
+  (search box and header theme toggle removed; palette via Ctrl/⌘+K, theme via
+  file-tree footer).
 - Light-mode frame: every border is pure black @ 60% (`app.css` override + splitters
   as the single 1px dividers — no doubled lines); dark mode untouched.
 - Theme toggle lives in the header (mobile and desktop) and file-tree footer.
