@@ -47,6 +47,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 			"font-src 'self' data: blob:",
 			"worker-src 'self' blob:",
 			"child-src 'self'",
+			// No blob:/data: frames: nothing in the app frames them (PDFs open
+			// top-level via forced-type blob navigation, never framed).
+			// object-src stays 'none' so <object>/<embed> cannot execute.
 			"frame-src 'self'",
 			"frame-ancestors 'self'",
 			"connect-src 'self' blob: data:",

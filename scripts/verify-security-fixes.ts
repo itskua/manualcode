@@ -246,5 +246,39 @@ console.log('--- F10: cookie ---');
 	assert(layout.includes("stored === 'light'"), 'F10: strict light/dark validation kept');
 }
 
+console.log('--- Asset preview (PDF sandbox) ---');{
+	const modal = src('src/lib/files/AssetPreview.svelte');
+	assert(!modal.includes('<iframe'), 'Asset preview frames nothing (viewer block sidestepped)');
+	assert(modal.includes('PdfViewer'), 'PDF renders via vendored PDF.js canvas viewer');
+	assert(modal.includes("{ type: 'application/pdf' }"), 'PDF opens top-level with forced PDF type (viewer, never app-origin HTML)');
+	const viewer = src('src/lib/files/PdfViewer.svelte');
+	assert(!viewer.includes('<iframe') && !viewer.includes('window.open'), 'Canvas viewer creates no subframes or popups');
+	const pdfHelper = src('src/lib/files/pdf-view.ts');
+	assert(!pdfHelper.includes('isEvalSupported:'), 'PDF.js gets no eval fallback option (parse-only by default)');
+	assert(pdfHelper.includes('pdf.worker.min.mjs?url'), 'PDF worker is same-origin vendored (no CDN)');
+	const pkg = JSON.parse(src('package.json'));
+	assert(typeof pkg.dependencies?.['pdfjs-dist'] === 'string', 'pdfjs-dist pinned in dependencies (lockfile hash)');
+	const hooks = src('src/hooks.server.ts');
+	assert(hooks.includes("frame-src 'self'"), 'CSP frames only self (no blob:/data: framing needed)');
+	assert(!hooks.includes('frame-src \'self\' blob'), 'CSP grants no blob: framing (F2 stays closed)');
+	assert(hooks.includes("object-src 'none'"), 'CSP still blocks object/embed execution');
+}
+
+console.log('--- Office previews (Excel sandboxed, slides download-only) ---');
+{
+	const viewerSrc = src('src/lib/files/ExcelViewer.svelte').replace(/\/\*[\s\S]*?\*\//g, ' ');
+	assert(!viewerSrc.includes('{@html'), 'Spreadsheet cells never use {@html} (interpolation-escaped)');
+	assert(viewerSrc.includes('excel-worker'), 'SheetJS parses in a worker, never the app thread (proto-pollution contained)');
+	assert(viewerSrc.includes('terminate') && viewerSrc.includes('PARSE_TIMEOUT_MS'), 'Spreadsheet parse has timeout + terminate (ReDoS contained)');
+	assert(viewerSrc.includes('MAX_ROWS') && viewerSrc.includes('MAX_COLS'), 'Spreadsheet render is row/column capped');
+	const xwSrc = src('src/lib/files/excel-worker.ts');
+	assert(xwSrc.includes("from 'xlsx'") && !xwSrc.includes('$lib') && !xwSrc.includes('indexedDB'), 'Parse worker is dependency-isolated (xlsx only, no app/storage access)');
+	const modal = src('src/lib/files/AssetPreview.svelte');
+	assert(modal.includes('ExcelViewer'), 'Excel assets render inline');
+	assert(modal.includes("category === 'office'"), 'Slides/documents get an info card, never a frame');
+	const pkg = JSON.parse(src('package.json'));
+	assert(typeof pkg.dependencies?.['xlsx'] === 'string', 'xlsx pinned in dependencies (lockfile hash)');
+}
+
 console.log(failures === 0 ? '\nALL SECURITY TESTS PASSED' : `\n${failures} TEST(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

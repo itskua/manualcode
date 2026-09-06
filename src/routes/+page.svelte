@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import type { ConsoleEntry, ConsoleLevel, LocalProject, PreviewStatus, ThemeName } from '$lib/types';
-	import { loadLocalProject, persistLocalProject, addFile, removeFile, renameFile, sortFiles, addAsset, removeAsset } from '$lib/project/local-project';
+	import type { ConsoleEntry, ConsoleLevel, LocalProject, PreviewStatus, ProjectAsset, ThemeName } from '$lib/types';
+	import { loadLocalProject, persistLocalProject, addFile, removeFile, renameFile, sortFiles, addAsset, removeAsset, normalizePath } from '$lib/project/local-project';
 	import { downloadProjectZip } from '$lib/project/download';
 	import { buildPreviewDoc, assetDataUrls } from '$lib/preview/build-doc';
 	import { transformSourceFiles } from '$lib/preview/transform';
 	import { preprocessMarkupFiles } from '$lib/preview/preprocess';
+	import { MAX_VIEW_TEXT_BYTES, isEditableTextUpload } from '$lib/files/asset-view';
+	import AssetPreview from '$lib/files/AssetPreview.svelte';
 	import Editor from '$lib/editor/Editor.svelte';
 	import PreviewPane from '$lib/preview/PreviewPane.svelte';
 	import MarkdownView from '$lib/preview/MarkdownView.svelte';
@@ -383,6 +385,12 @@
 	async function onUploadAssets(list: FileList) {
 		if (!project) return;
 		for (const file of Array.from(list)) {
+			// Text/code uploads skip the asset bin entirely: they become
+			// editable project files and open in the editor like any file.
+			if (await isEditableTextUpload(file)) {
+				await addUploadAsFile(file);
+				continue;
+			}
 			const result = await addAsset(project, file);
 			if (result.ok) {
 				pushConsole('system', [`Uploaded ${result.asset.path} (${result.asset.size} bytes).`]);
@@ -399,9 +407,94 @@
 		}
 	}
 
+	/** Insert an uploaded text file as an editable project file and open it. */
+	async function addUploadAsFile(file: File) {
+		if (!project) return;
+		const base = normalizePath(file.name);
+		if (!base) {
+			pushConsole('warn', [`“${file.name}” is invalid or already exists.`]);
+			return;
+		}
+		let text: string;
+		try {
+			text = await file.text();
+		} catch {
+			pushConsole('warn', [`Could not read “${file.name}” as text.`]);
+			return;
+		}
+		let target = base;
+		let n = 2;
+		while (project.files.some((f) => f.path === target)) {
+			const dot = base.lastIndexOf('.');
+			target = dot === -1 ? `${base}-${n}` : `${base.slice(0, dot)}-${n}${base.slice(dot)}`;
+			n += 1;
+		}
+		const created = addFile(project, target, text);
+		if (!created) {
+			pushConsole('warn', [`Cannot add “${file.name}” — invalid or already exists.`]);
+			return;
+		}
+		openFile(created.id);
+		pushConsole('system', [`Added ${target} to the editor. (${file.size} bytes)`]);
+	}
+
 	async function onDeleteAsset(id: string) {
 		if (!project) return;
 		if (!removeAsset(project, id)) pushConsole('warn', ['Asset not found.']);
+	}
+
+	// --- asset preview ---------------------------------------------------------
+	// Uploaded assets are binary blobs, not editor files — clicking one opens
+	// this viewer (image/video/audio/text preview, download, delete) instead
+	// of doing nothing.
+	let previewAssetId = $state<string | null>(null);
+	const previewAsset = $derived(
+		project?.assets.find((a) => a.id === previewAssetId) ?? null
+	);
+
+	function onOpenAsset(id: string) {
+		previewAssetId = id;
+	}
+
+	async function onOpenAssetAsFile(id: string) {
+		if (!project) return;
+		const asset: ProjectAsset | undefined = project.assets.find((a) => a.id === id);
+		if (!asset) return;
+		if (asset.size > MAX_VIEW_TEXT_BYTES) {
+			pushConsole('warn', [`${asset.path} is too large to open in the editor.`]);
+			return;
+		}
+		let text: string;
+		try {
+			text = await asset.blob.text();
+		} catch {
+			pushConsole('warn', [`Could not read ${asset.path} as text.`]);
+			return;
+		}
+		// Deconflict: keep the asset; pick a free editor path.
+		let target = asset.path;
+		let n = 2;
+		while (project.files.some((f) => f.path === target)) {
+			const dot = asset.path.lastIndexOf('.');
+			target =
+				dot === -1
+					? `${asset.path}-${n}`
+					: `${asset.path.slice(0, dot)}-${n}${asset.path.slice(dot)}`;
+			n += 1;
+		}
+		const created = addFile(project, target, text);
+		if (!created) {
+			pushConsole('warn', [`Cannot open “${asset.path}” in the editor.`]);
+			return;
+		}
+		previewAssetId = null;
+		openFile(created.id);
+		pushConsole('system', [`Opened ${asset.path} in the editor as ${target}.`]);
+	}
+
+	async function onDeletePreviewAsset(id: string) {
+		await onDeleteAsset(id);
+		previewAssetId = null;
 	}
 
 	function promptNewFile() {
@@ -619,6 +712,7 @@
 						ondelete={onDeleteFile}
 						onupload={(list) => void onUploadAssets(list)}
 						ondeleteasset={(id) => void onDeleteAsset(id)}
+						onopenasset={onOpenAsset}
 						ontheme={() => (theme = theme === 'dark' ? 'light' : 'dark')}
 					/>
 				</div>
@@ -770,6 +864,7 @@
 						ondelete={onDeleteFile}
 						onupload={(list) => void onUploadAssets(list)}
 						ondeleteasset={(id) => void onDeleteAsset(id)}
+						onopenasset={onOpenAsset}
 						ontheme={() => (theme = theme === 'dark' ? 'light' : 'dark')}
 					/>
 				</aside>
@@ -906,4 +1001,13 @@
 {/if}
 
 <AboutModal open={aboutOpen} onclose={() => (aboutOpen = false)} />
+
+{#if previewAsset}
+	<AssetPreview
+		asset={previewAsset}
+		onclose={() => (previewAssetId = null)}
+		onopenasfile={(id) => void onOpenAssetAsFile(id)}
+		ondelete={(id) => void onDeletePreviewAsset(id)}
+	/>
+{/if}
 

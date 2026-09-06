@@ -16,6 +16,7 @@
 		ondelete,
 		onupload,
 		ondeleteasset,
+		onopenasset,
 		ontheme
 	}: {
 		files: ProjectFile[];
@@ -28,6 +29,7 @@
 		ondelete: (id: string) => void;
 		onupload: (files: FileList) => void;
 		ondeleteasset: (id: string) => void;
+		onopenasset: (id: string) => void;
 		ontheme: () => void;
 	} = $props();
 
@@ -296,8 +298,8 @@
 		<button
 			type="button"
 			class="flex h-7 w-7 sm:h-6 sm:w-6 items-center justify-center border border-paper-300 text-ink-500 hover:border-marker-500 hover:text-marker-600 dark:border-ink-700 dark:text-ink-400 dark:hover:border-marker-500 dark:hover:text-marker-400"
-			title="Upload assets"
-			aria-label="Upload assets"
+			title="Upload files (text opens in the editor, media stays as assets)"
+			aria-label="Upload files"
 			onclick={() => fileInput?.click()}
 		>
 			<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M17 8l-5-5-5 5" /><path d="M12 3v12" /></svg>
@@ -414,9 +416,13 @@
 
 		{#snippet assetnode(asset: ProjectAsset, depth: number)}
 			<div
-				class="group flex items-center gap-1.5 py-1.5 sm:py-1 pr-2 font-mono text-[12px] text-ink-600 dark:text-ink-300"
+				class="group flex cursor-pointer items-center gap-1.5 py-1.5 sm:py-1 pr-2 font-mono text-[12px] text-ink-600 hover:bg-paper-100 dark:text-ink-300 dark:hover:bg-ink-900"
 				style="padding-left: {8 + depth * 12}px"
-				title="{asset.path} — {formatSize(asset.size)}"
+				title="{asset.path} — {formatSize(asset.size)} — click to open"
+				role="button"
+				tabindex="0"
+				onclick={() => onopenasset(asset.id)}
+				onkeydown={(e) => e.key === 'Enter' && onopenasset(asset.id)}
 			>
 				<FileIcon path={asset.path} size={13} class="shrink-0" />
 				<span class="flex-1 truncate">{baseName(asset.path)}</span>
@@ -426,7 +432,10 @@
 					class="block px-1 text-[12px] leading-none text-ink-400 hover:text-signal-red sm:hidden sm:group-hover:block"
 					title="Delete asset"
 					aria-label="Delete {asset.path}"
-					onclick={() => ondeleteasset(asset.id)}
+					onclick={(e) => {
+						e.stopPropagation();
+						ondeleteasset(asset.id);
+					}}
 				>
 					✕
 				</button>
