@@ -17,6 +17,7 @@
 		onupload,
 		ondeleteasset,
 		onopenasset,
+		ondeletefolder,
 		ontheme
 	}: {
 		files: ProjectFile[];
@@ -30,6 +31,7 @@
 		onupload: (files: FileList) => void;
 		ondeleteasset: (id: string) => void;
 		onopenasset: (id: string) => void;
+		ondeletefolder: (path: string) => void;
 		ontheme: () => void;
 	} = $props();
 
@@ -230,20 +232,8 @@
 	}
 
 	function deleteFolder(dir: TreeDir) {
-		const ids = new Set<string>();
-		const walk = (d: TreeDir) => {
-			for (const f of d.files) ids.add(f.id);
-			for (const s of d.dirs) walk(s);
-		};
-		walk(dir);
-		// Include hidden placeholders so the group fully disappears.
-		for (const f of files) {
-			if (f.path === dir.path || f.path.startsWith(dir.path + '/')) ids.add(f.id);
-		}
-		for (const id of ids) ondelete(id);
-		for (const a of assets) {
-			if (a.path.startsWith(dir.path + '/')) ondeleteasset(a.id);
-		}
+		// Single funnel so the parent confirms once for the whole folder.
+		ondeletefolder(dir.path);
 	}
 
 	function commitRename() {
@@ -383,10 +373,10 @@
 				>
 					<FileIcon path={file.path} size={13} class="shrink-0" />
 					<span class="flex-1 truncate">{baseName(file.path)}</span>
-					<div class="items-center gap-0.5 {file.id === activeId ? 'flex' : 'hidden group-hover:flex'}">
+					<div class="flex shrink-0 items-center gap-1">
 						<button
 							type="button"
-							class="px-1 py-0.5 text-[11px] leading-none text-ink-400 hover:text-marker-600 dark:hover:text-marker-400"
+							class="flex h-6 w-6 items-center justify-center border border-paper-300 text-[13px] leading-none text-ink-500 hover:border-marker-500 hover:text-marker-600 dark:border-ink-700 dark:text-ink-400 dark:hover:border-marker-500 dark:hover:text-marker-400"
 							title="Rename file"
 							aria-label="Rename {file.path}"
 							onclick={(e) => {
@@ -399,7 +389,7 @@
 						</button>
 						<button
 							type="button"
-							class="px-1 py-0.5 text-[12px] leading-none text-ink-400 hover:text-signal-red"
+							class="flex h-6 w-6 items-center justify-center border border-paper-300 text-[13px] leading-none text-ink-500 hover:border-signal-red hover:text-signal-red dark:border-ink-700 dark:text-ink-400"
 							title="Delete file"
 							aria-label="Delete {file.path}"
 							onclick={(e) => {
@@ -429,7 +419,7 @@
 				<span class="hidden text-[10px] text-ink-400 sm:group-hover:block">{formatSize(asset.size)}</span>
 				<button
 					type="button"
-					class="block px-1 text-[12px] leading-none text-ink-400 hover:text-signal-red sm:hidden sm:group-hover:block"
+					class="flex h-6 w-6 shrink-0 items-center justify-center border border-paper-300 text-[13px] leading-none text-ink-500 hover:border-signal-red hover:text-signal-red dark:border-ink-700 dark:text-ink-400"
 					title="Delete asset"
 					aria-label="Delete {asset.path}"
 					onclick={(e) => {
@@ -467,7 +457,7 @@
 				<span class="flex-1 truncate">{dir.name}</span>
 				<button
 					type="button"
-					class="block px-1 text-[12px] leading-none text-ink-400 hover:text-signal-red sm:hidden sm:group-hover:block"
+					class="flex h-6 w-6 shrink-0 items-center justify-center border border-paper-300 text-[13px] leading-none text-ink-500 hover:border-signal-red hover:text-signal-red dark:border-ink-700 dark:text-ink-400"
 					title="Delete folder and its files"
 					aria-label="Delete folder {dir.name}"
 					onclick={(e) => {

@@ -13,6 +13,7 @@
 	import MarkdownView from '$lib/preview/MarkdownView.svelte';
 	import ConsolePanel from '$lib/console/ConsolePanel.svelte';
 	import FileTree from '$lib/files/FileTree.svelte';
+	import DeleteConfirm from '$lib/files/DeleteConfirm.svelte';
 	import HeaderBar from '$lib/layout/HeaderBar.svelte';
 	import Splitter from '$lib/layout/Splitter.svelte';
 	import CommandPalette, { type Command } from '$lib/palette/CommandPalette.svelte';
@@ -44,7 +45,6 @@
 	let aboutOpen = $state(false);
 	let mobileTab = $state<'files' | 'editor' | 'preview' | 'console'>('editor');
 	let isMobile = $state(false);
-	let sidebarOpen = $state(true);
 	// Markdown Write/Preview toggle (GitHub-style). Editor stays mounted while
 	// hidden so cursor + undo history survive the switch.
 	let mdPreview = $state(false);
@@ -110,19 +110,17 @@
 	}
 
 	function onTreeSplitterDelta(d: number) {
-		if (!sidebarOpen) return;
 		const maxTree = Math.max(140, window.innerWidth - rightW - 280);
 		treeW = clamp(treeW + d, 140, Math.min(360, maxTree));
 	}
 
 	function onRightSplitterDelta(d: number) {
-		const tree = sidebarOpen ? treeW : 0;
-		const maxRight = Math.max(280, window.innerWidth - tree - 280);
+		const maxRight = Math.max(280, window.innerWidth - treeW - 280);
 		rightW = clamp(rightW - d, 280, Math.min(960, maxRight));
 	}
 
 	function persistPanes() {
-		localStorage.setItem('mc-panes', JSON.stringify({ treeW, rightW, consoleH, sidebarOpen }));
+		localStorage.setItem('mc-panes', JSON.stringify({ treeW, rightW, consoleH }));
 	}
 
 	// --- boot ------------------------------------------------------------------
@@ -134,13 +132,8 @@
 			isMobile = mq ? mq.matches : window.innerWidth < 768;
 			if (!isMobile) {
 				const available = window.innerWidth;
-				// On tablet screens (768 - 1024), ensure the editor has adequate space
-				if (available < 960 && available - (sidebarOpen ? treeW : 0) - rightW < 260) {
-					sidebarOpen = false;
-				}
-				const tree = sidebarOpen ? treeW : 0;
-				if (available - tree - rightW < 260) {
-					rightW = clamp(Math.floor(available * 0.45), 280, Math.max(280, available - tree - 260));
+				if (available - treeW - rightW < 260) {
+					rightW = clamp(Math.floor(available * 0.45), 280, Math.max(280, available - treeW - 260));
 				}
 			}
 		};
@@ -154,9 +147,6 @@
 				treeW = clamp(panes.treeW ?? treeW, 140, 420);
 				rightW = clamp(panes.rightW ?? rightW, 300, 960);
 				consoleH = clamp(panes.consoleH ?? consoleH, 80, 640);
-				if (typeof panes.sidebarOpen === 'boolean') {
-					sidebarOpen = panes.sidebarOpen;
-				}
 			}
 		} catch {
 			/* ignore malformed pane state */
@@ -373,13 +363,85 @@
 		if (!renameFile(project, id, path)) pushConsole('warn', [`Cannot rename to “${path}”.`]);
 	}
 
+	// --- delete confirmation ---------------------------------------------------
+	// Every destructive tree action funnels through here: one popup describing
+	// the action, plus a "Don't ask again" checkbox persisted to localStorage.
+	const SKIP_DELETE_KEY = 'mc-skip-delete-confirm';
+	let deleteAsk = $state<null | { title: string; message: string; run: () => unknown }>(null);
+
+	function deleteConfirmSkipped(): boolean {
+		try {
+			return localStorage.getItem(SKIP_DELETE_KEY) === 'true';
+		} catch {
+			return false;
+		}
+	}
+
+	function askDelete(title: string, message: string, run: () => unknown) {
+		if (deleteConfirmSkipped()) {
+			run();
+			return;
+		}
+		deleteAsk = { title, message, run };
+	}
+
+	function confirmDelete(skipNextTime: boolean) {
+		const ask = deleteAsk;
+		deleteAsk = null;
+		if (!ask) return;
+		if (skipNextTime) {
+			try {
+				localStorage.setItem(SKIP_DELETE_KEY, 'true');
+			} catch {
+				/* private mode — confirmation simply stays on */
+			}
+		}
+		void ask.run();
+	}
+
+	function setDeleteConfirm(on: boolean) {
+		try {
+			if (on) localStorage.removeItem(SKIP_DELETE_KEY);
+			else localStorage.setItem(SKIP_DELETE_KEY, 'true');
+		} catch {
+			/* private mode — best effort */
+		}
+	}
+
 	function onDeleteFile(id: string) {
 		if (!project) return;
-		if (removeFile(project, id)) {
-			closeTab(id);
-		} else {
-			pushConsole('warn', ['Cannot delete the last remaining file.']);
-		}
+		const file = project.files.find((f) => f.id === id);
+		if (!file) return;
+		askDelete('Delete file?', `Delete “${file.path}”? This cannot be undone.`, () => {
+			if (!project) return;
+			if (removeFile(project, id)) {
+				closeTab(id);
+			} else {
+				pushConsole('warn', ['Cannot delete the last remaining file.']);
+			}
+		});
+	}
+
+	function onDeleteFolder(dirPath: string) {
+		if (!project) return;
+		const doomed = project.files.filter(
+			(f) => f.path === dirPath || f.path.startsWith(dirPath + '/')
+		);
+		const doomedAssets = project.assets.filter((a) => a.path.startsWith(dirPath + '/'));
+		const n = doomed.length + doomedAssets.length;
+		if (n === 0) return;
+		askDelete(
+			'Delete folder?',
+			`Delete folder “${dirPath}” and its ${n} file${n === 1 ? '' : 's'}? This cannot be undone.`,
+			() => {
+				if (!project) return;
+				for (const f of doomed) {
+					removeFile(project, f.id);
+					closeTab(f.id);
+				}
+				for (const a of doomedAssets) void removeAsset(project, a.id);
+			}
+		);
 	}
 
 	async function onUploadAssets(list: FileList) {
@@ -440,7 +502,15 @@
 
 	async function onDeleteAsset(id: string) {
 		if (!project) return;
-		if (!removeAsset(project, id)) pushConsole('warn', ['Asset not found.']);
+		const asset = project.assets.find((a) => a.id === id);
+		if (!asset) {
+			pushConsole('warn', ['Asset not found.']);
+			return;
+		}
+		askDelete('Delete asset?', `Delete “${asset.path}”? This cannot be undone.`, async () => {
+			if (!project) return;
+			if (!(await removeAsset(project, id))) pushConsole('warn', ['Asset not found.']);
+		});
 	}
 
 	// --- asset preview ---------------------------------------------------------
@@ -587,12 +657,17 @@
 			run: () => (entries = [])
 		},
 		{
+			id: 'delete-confirm',
+			title: deleteConfirmSkipped() ? 'Ask before deleting' : "Don't ask before deleting",
+			keywords: 'confirm delete dialog prompt',
+			run: () => setDeleteConfirm(deleteConfirmSkipped())
+		},
+		{
 			id: 'show-files',
 			title: 'Show files',
 			keywords: 'panel view file tree explorer',
 			run: () => {
 				if (isMobile) mobileTab = 'files';
-				else sidebarOpen = true;
 			}
 		},
 		{
@@ -600,12 +675,6 @@
 			title: 'Show editor',
 			keywords: 'panel view code',
 			run: () => (mobileTab = 'editor')
-		},
-		{
-			id: 'toggle-sidebar',
-			title: sidebarOpen ? 'Hide file sidebar' : 'Show file sidebar',
-			keywords: 'panel view toggle file tree',
-			run: () => (sidebarOpen = !sidebarOpen)
 		},
 		{
 			id: 'show-preview',
@@ -710,6 +779,7 @@
 						onupload={(list) => void onUploadAssets(list)}
 						ondeleteasset={(id) => void onDeleteAsset(id)}
 						onopenasset={onOpenAsset}
+						ondeletefolder={onDeleteFolder}
 						ontheme={() => (theme = theme === 'dark' ? 'light' : 'dark')}
 					/>
 				</div>
@@ -738,10 +808,7 @@
 								<button
 									type="button"
 									aria-label="Close {f.path}"
-									class="shrink-0 px-1 py-0.5 text-[15px] leading-none text-ink-400 hover:text-signal-red {f.id ===
-									activeId
-										? ''
-										: 'opacity-70 sm:opacity-0 sm:group-hover:opacity-100'}"
+									class="flex h-5 w-5 shrink-0 items-center justify-center border border-transparent text-[13px] leading-none text-ink-500 hover:border-signal-red hover:text-signal-red dark:text-ink-400"
 									onclick={(e) => {
 										e.stopPropagation();
 										closeTab(f.id);
@@ -837,16 +904,13 @@
 			onnamechange={(n) => (project!.name = n)}
 			onsave={() => void saveNow()}
 			ondownload={() => void downloadProject()}
-			ontogglesidebar={() => (sidebarOpen = !sidebarOpen)}
-			{sidebarOpen}
 			onabout={() => (aboutOpen = true)}
 		/>
 		<div class="flex min-h-0 flex-1">
-			{#if sidebarOpen}
-				<aside
-					class="min-w-[140px] shrink-0"
-					style="width: {treeW}px"
-				>
+			<aside
+				class="min-w-[140px] shrink-0"
+				style="width: {treeW}px"
+			>
 					<FileTree
 						files={project.files}
 						assets={project.assets}
@@ -859,11 +923,11 @@
 						onupload={(list) => void onUploadAssets(list)}
 						ondeleteasset={(id) => void onDeleteAsset(id)}
 						onopenasset={onOpenAsset}
+						ondeletefolder={onDeleteFolder}
 						ontheme={() => (theme = theme === 'dark' ? 'light' : 'dark')}
 					/>
 				</aside>
-				<Splitter direction="x" ondelta={onTreeSplitterDelta} onend={persistPanes} />
-			{/if}
+			<Splitter direction="x" ondelta={onTreeSplitterDelta} onend={persistPanes} />
 
 			<section class="flex min-w-0 flex-1 flex-col border-b border-paper-200 dark:border-ink-800">
 				<div
@@ -890,10 +954,7 @@
 							<button
 								type="button"
 								aria-label="Close {f.path}"
-								class="shrink-0 px-1 py-0.5 text-[15px] leading-none text-ink-400 hover:text-signal-red {f.id ===
-								activeId
-									? ''
-									: 'opacity-0 group-hover:opacity-100'}"
+								class="flex h-5 w-5 shrink-0 items-center justify-center border border-transparent text-[13px] leading-none text-ink-500 hover:border-signal-red hover:text-signal-red dark:text-ink-400"
 								onclick={(e) => {
 									e.stopPropagation();
 									closeTab(f.id);
@@ -995,6 +1056,16 @@
 {/if}
 
 <AboutModal open={aboutOpen} onclose={() => (aboutOpen = false)} />
+
+{#if deleteAsk}
+	<DeleteConfirm
+		open={true}
+		title={deleteAsk.title}
+		message={deleteAsk.message}
+		onconfirm={confirmDelete}
+		oncancel={() => (deleteAsk = null)}
+	/>
+{/if}
 
 {#if previewAsset}
 	<AssetPreview

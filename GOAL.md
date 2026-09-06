@@ -56,7 +56,10 @@ orphaned dev leftover — safe to `podman rm -f mc-postgres`.)
 - Boxed icon buttons (new file / new folder / upload); grouped collapsible tree
   for files AND assets (SvelteSet collapse state in `mc-folders-collapsed`);
   empty folders materialize as hidden `<dir>/.keep`; drag-drop moves (= renames,
-  emptied folders auto-pruned); hover-delete per file/asset/folder.
+  emptied folders auto-pruned); always-visible boxed rename/delete buttons.
+- Deletes ask first (`DeleteConfirm.svelte`): one popup per action (whole folder
+  confirmed once, with file count) + "Don't ask again" persisted to
+  `mc-skip-delete-confirm`; palette command toggles it back on.
 - Upload routing: text/code uploads (MIME + extension + null-byte sniff, ≤512 KB)
   auto-insert as editable project files and open in the editor; images, PDFs,
   media, spreadsheets, office docs stay as assets.

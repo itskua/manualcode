@@ -4,16 +4,12 @@
 		onnamechange,
 		onsave,
 		ondownload,
-		ontogglesidebar,
-		sidebarOpen = true,
 		onabout
 	}: {
 		name: string;
 		onnamechange: (name: string) => void;
 		onsave?: () => void;
 		ondownload?: () => void;
-		ontogglesidebar?: () => void;
-		sidebarOpen?: boolean;
 		onabout?: () => void;
 	} = $props();
 </script>
@@ -22,19 +18,6 @@
 	class="flex h-11 shrink-0 items-center justify-between gap-1.5 border-b border-paper-200 bg-paper-100 px-2 sm:gap-3 sm:px-3 dark:border-ink-800 dark:bg-ink-900"
 >
 	<div class="flex items-center gap-1.5 select-none shrink-0">
-		{#if ontogglesidebar}
-			<button
-				type="button"
-				class="flex h-7 w-7 items-center justify-center border border-paper-300 text-ink-500 hover:border-marker-500 hover:text-ink-900 dark:border-ink-700 dark:text-ink-400 dark:hover:text-ink-100 {sidebarOpen
-					? 'bg-marker-500/15 text-marker-700 dark:text-marker-300'
-					: ''}"
-				title={sidebarOpen ? 'Hide files sidebar' : 'Show files sidebar'}
-				aria-label="Toggle files sidebar"
-				onclick={ontogglesidebar}
-			>
-				<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><line x1="9" y1="3" x2="9" y2="21" /></svg>
-			</button>
-		{/if}
 		<div class="flex items-baseline gap-1">
 			<span class="text-[13px] font-bold tracking-tight text-ink-900 sm:text-[15px] dark:text-ink-100">MANUAL</span>
 			<span class="bg-marker-500 px-1 text-[13px] font-bold tracking-tight text-ink-950 sm:text-[15px]">CODE</span>
