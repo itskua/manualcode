@@ -151,6 +151,31 @@ export async function removeAsset(project: LocalProject, assetId: string): Promi
 	return true;
 }
 
+export async function renameAsset(project: LocalProject, assetId: string, path: string): Promise<boolean> {
+	const normalized = normalizePath(path);
+	if (!normalized) return false;
+	if (project.files.some((f) => f.path === normalized)) return false;
+	if (project.assets.some((a) => a.id !== assetId && a.path === normalized)) return false;
+	const asset = project.assets.find((a) => a.id === assetId);
+	if (!asset) return false;
+	asset.path = normalized;
+	asset.updatedAt = Date.now();
+	try {
+		await idb.putAsset({
+			key: `${project.id}:${asset.id}`,
+			id: asset.id,
+			path: asset.path,
+			mime: asset.mime,
+			size: asset.size,
+			blob: asset.blob,
+			updatedAt: asset.updatedAt
+		});
+	} catch {
+		return false;
+	}
+	return true;
+}
+
 export function updateFile(project: LocalProject, fileId: string, content: string): void {
 	const file = project.files.find((f) => f.id === fileId);
 	if (file) {

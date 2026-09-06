@@ -57,6 +57,8 @@ orphaned dev leftover — safe to `podman rm -f mc-postgres`.)
   for files AND assets (SvelteSet collapse state in `mc-folders-collapsed`);
   empty folders materialize as hidden `<dir>/.keep`; drag-drop moves (= renames,
   emptied folders auto-pruned); always-visible boxed rename/delete buttons.
+- Folders rename in place (✎ moves every nested file + asset with up-front
+  collision validation — no partial renames); whole-folder delete confirms once.
 - Deletes ask first (`DeleteConfirm.svelte`): one popup per action (whole folder
   confirmed once, with file count) + "Don't ask again" persisted to
   `mc-skip-delete-confirm`; palette command toggles it back on.
@@ -109,6 +111,7 @@ orphaned dev leftover — safe to `podman rm -f mc-postgres`.)
   pagination (`SqlResults.svelte`). Bun path (`bun:sqlite`) kept for tests.
 - SQLite dialect (not MySQL — different parser; MySQL server can't run in a
   tab and IndexedDB can't host it). In-memory only: reload/reset wipes tables.
+  Run lives in the editor tab bar (+ Ctrl/⌘+Enter); results pane keeps Reset/Clear.
 
 **Storage & export** (`src/lib/idb.ts`, `local-project.ts`, `download.ts`)
 - IndexedDB autosave (500 ms) + explicit Save; budgets enforced (F8): 15 MB /

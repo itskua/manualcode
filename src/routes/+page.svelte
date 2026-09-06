@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { ConsoleEntry, ConsoleLevel, LocalProject, PreviewStatus, ProjectAsset, ThemeName } from '$lib/types';
-	import { loadLocalProject, persistLocalProject, addFile, removeFile, renameFile, sortFiles, addAsset, removeAsset, normalizePath } from '$lib/project/local-project';
+	import { loadLocalProject, persistLocalProject, addFile, removeFile, renameFile, sortFiles, addAsset, removeAsset, renameAsset, normalizePath } from '$lib/project/local-project';
 	import { downloadProjectZip } from '$lib/project/download';
 	import { buildPreviewDoc, assetDataUrls } from '$lib/preview/build-doc';
 	import { transformSourceFiles } from '$lib/preview/transform';
@@ -422,6 +422,52 @@
 		});
 	}
 
+	function onRenameFolder(oldPath: string, newPath: string) {
+		if (!project) return;
+		const movingFiles = project.files.filter(
+			(f) => f.path === oldPath || f.path.startsWith(oldPath + '/')
+		);
+		const movingAssets = project.assets.filter((a) => a.path.startsWith(oldPath + '/'));
+		if (movingFiles.length === 0 && movingAssets.length === 0) return;
+		// Validate every target up front so a partial rename can never happen.
+		const targets = new Map<string, string>();
+		for (const f of movingFiles) {
+			const rest = f.path === oldPath ? '' : f.path.slice(oldPath.length + 1);
+			targets.set(f.id, rest ? `${newPath}/${rest}` : newPath);
+		}
+		const assetTargets = new Map<string, string>();
+		for (const a of movingAssets) {
+			assetTargets.set(a.id, `${newPath}/${a.path.slice(oldPath.length + 1)}`);
+		}
+		for (const [, t] of [...targets, ...assetTargets]) {
+			if (!normalizePath(t)) {
+				pushConsole('warn', [`Cannot rename to “${newPath}”.`]);
+				return;
+			}
+		}
+		const occupied = new Set([
+			...project.files.filter((f) => !targets.has(f.id)).map((f) => f.path),
+			...project.assets.filter((a) => !assetTargets.has(a.id)).map((a) => a.path)
+		]);
+		for (const [, t] of [...targets, ...assetTargets]) {
+			if (occupied.has(t)) {
+				pushConsole('warn', [`Cannot rename to “${newPath}” — target already exists.`]);
+				return;
+			}
+		}
+		for (const f of movingFiles) {
+			const file = project.files.find((x) => x.id === f.id);
+			if (file) {
+				file.path = targets.get(f.id) as string;
+				file.updatedAt = Date.now();
+			}
+		}
+		for (const [id, t] of assetTargets) {
+			void renameAsset(project, id, t);
+		}
+		pushConsole('system', [`Renamed folder “${oldPath}” to “${newPath}”.`]);
+	}
+
 	function onDeleteFolder(dirPath: string) {
 		if (!project) return;
 		const doomed = project.files.filter(
@@ -780,6 +826,7 @@
 						ondeleteasset={(id) => void onDeleteAsset(id)}
 						onopenasset={onOpenAsset}
 						ondeletefolder={onDeleteFolder}
+						onrenamefolder={onRenameFolder}
 						ontheme={() => (theme = theme === 'dark' ? 'light' : 'dark')}
 					/>
 				</div>
@@ -924,6 +971,7 @@
 						ondeleteasset={(id) => void onDeleteAsset(id)}
 						onopenasset={onOpenAsset}
 						ondeletefolder={onDeleteFolder}
+						onrenamefolder={onRenameFolder}
 						ontheme={() => (theme = theme === 'dark' ? 'light' : 'dark')}
 					/>
 				</aside>

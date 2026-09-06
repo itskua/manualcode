@@ -92,16 +92,6 @@
 			>
 				Clear
 			</button>
-
-			<button
-				type="button"
-				class="flex items-center gap-1 rounded bg-marker-500 px-2 py-0.5 text-[11px] font-semibold text-ink-950 hover:bg-marker-400 disabled:opacity-50"
-				disabled={isRunning}
-				onclick={onrun}
-			>
-				<span>▶ Run</span>
-				<span class="hidden text-[10px] font-normal opacity-80 sm:inline">(Ctrl+Enter)</span>
-			</button>
 		</div>
 	</div>
 

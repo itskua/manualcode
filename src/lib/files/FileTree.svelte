@@ -18,6 +18,7 @@
 		ondeleteasset,
 		onopenasset,
 		ondeletefolder,
+		onrenamefolder,
 		ontheme
 	}: {
 		files: ProjectFile[];
@@ -32,6 +33,7 @@
 		ondeleteasset: (id: string) => void;
 		onopenasset: (id: string) => void;
 		ondeletefolder: (path: string) => void;
+		onrenamefolder: (oldPath: string, newPath: string) => void;
 		ontheme: () => void;
 	} = $props();
 
@@ -41,6 +43,9 @@
 	let renamingId = $state<string | null>(null);
 	let renameDraft = $state('');
 	let renameInput = $state<HTMLInputElement | null>(null);
+	let renamingDir = $state<string | null>(null);
+	let renameDirDraft = $state('');
+	let renameDirInput = $state<HTMLInputElement | null>(null);
 	let fileInput = $state<HTMLInputElement | null>(null);
 	// NOTE: plain Set in $state is NOT deeply reactive in Svelte 5 (add/delete
 	// never re-render) — SvelteSet is required for the collapse toggles to work.
@@ -243,6 +248,13 @@
 		if (id && path.trim()) onrename(id, path);
 	}
 
+	function commitDirRename() {
+		const oldPath = renamingDir;
+		const path = renameDirDraft;
+		renamingDir = null;
+		if (oldPath && path.trim() && path.trim() !== oldPath) onrenamefolder(oldPath, path);
+	}
+
 	function formatSize(bytes: number): string {
 		if (bytes < 1024) return `${bytes} B`;
 		if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -252,6 +264,7 @@
 	$effect(() => {
 		if (adding) draftInput?.focus();
 		if (renamingId) renameInput?.focus();
+		if (renamingDir) renameDirInput?.focus();
 	});
 </script>
 
@@ -435,6 +448,20 @@
 		{#snippet dirnode(dir: TreeDir, depth: number)}
 			{@const isCollapsed = collapsed.has(dir.path)}
 			{@const isDropTarget = dropTarget === dir.path}
+			{#if renamingDir === dir.path}
+				<div style="padding-left: {8 + depth * 12}px" class="pr-2">
+					<input
+						bind:this={renameDirInput}
+						bind:value={renameDirDraft}
+						class="w-full border border-marker-500 bg-paper-50 px-2 py-1 font-mono text-[16px] sm:text-[12px] outline-none dark:bg-ink-850"
+						onkeydown={(e) => {
+							if (e.key === 'Enter') commitDirRename();
+							if (e.key === 'Escape') renamingDir = null;
+						}}
+						onblur={commitDirRename}
+					/>
+				</div>
+			{:else}
 			<div
 				class="group flex cursor-pointer items-center gap-1 py-1.5 sm:py-1 pr-2 font-mono text-[12px] {isDropTarget
 					? 'bg-marker-500/20 text-ink-900 dark:text-marker-300'
@@ -455,19 +482,35 @@
 				<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 text-ink-400 dark:text-ink-500"><path d={isCollapsed ? 'M9 18l6-6-6-6' : 'M6 9l6 6 6-6'} /></svg>
 				<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 text-ink-400 dark:text-ink-500"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" /></svg>
 				<span class="flex-1 truncate">{dir.name}</span>
-				<button
-					type="button"
-					class="flex h-6 w-6 shrink-0 items-center justify-center border border-paper-300 text-[13px] leading-none text-ink-500 hover:border-signal-red hover:text-signal-red dark:border-ink-700 dark:text-ink-400"
-					title="Delete folder and its files"
-					aria-label="Delete folder {dir.name}"
-					onclick={(e) => {
-						e.stopPropagation();
-						deleteFolder(dir);
-					}}
-				>
-					✕
-				</button>
+				<div class="flex shrink-0 items-center gap-1">
+					<button
+						type="button"
+						class="flex h-6 w-6 items-center justify-center border border-paper-300 text-[13px] leading-none text-ink-500 hover:border-marker-500 hover:text-marker-600 dark:border-ink-700 dark:text-ink-400 dark:hover:border-marker-500 dark:hover:text-marker-400"
+						title="Rename folder"
+						aria-label="Rename folder {dir.name}"
+						onclick={(e) => {
+							e.stopPropagation();
+							renamingDir = dir.path;
+							renameDirDraft = dir.path;
+						}}
+					>
+						✎
+					</button>
+					<button
+						type="button"
+						class="flex h-6 w-6 shrink-0 items-center justify-center border border-paper-300 text-[13px] leading-none text-ink-500 hover:border-signal-red hover:text-signal-red dark:border-ink-700 dark:text-ink-400"
+						title="Delete folder and its files"
+						aria-label="Delete folder {dir.name}"
+						onclick={(e) => {
+							e.stopPropagation();
+							deleteFolder(dir);
+						}}
+					>
+						✕
+					</button>
+				</div>
 			</div>
+			{/if}
 			{#if !isCollapsed}
 				{#each dir.dirs as sub (sub.path)}
 					{@render dirnode(sub, depth + 1)}
