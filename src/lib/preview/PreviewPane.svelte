@@ -207,14 +207,14 @@
 				</button>
 			</div>
 		{/if}
-		<div class="flex h-full justify-center overflow-auto {viewport === 'full' ? '' : 'py-3'}">
+		<div class="flex h-full overflow-auto {viewport === 'full' ? '' : 'py-3'}">
 			<iframe
 				bind:this={iframe}
 				title="Preview"
 				sandbox="allow-scripts"
 				class="h-full border-paper-300 bg-white dark:border-ink-700 {viewport === 'full'
-					? 'w-full border-r'
-					: 'border shadow-sm'}"
+					? 'w-full'
+					: 'm-auto shrink-0 border shadow-sm'}"
 				style="width: {VIEWPORT_WIDTH[viewport]}"
 				onload={onLoad}
 			></iframe>
