@@ -58,6 +58,9 @@ export const idb = {
 	getProject(id: string): Promise<StoredProject | undefined> {
 		return tx<StoredProject | undefined>(STORE_PROJECTS, 'readonly', (s) => s.get(id));
 	},
+	getAllProjects(): Promise<StoredProject[]> {
+		return tx<StoredProject[]>(STORE_PROJECTS, 'readonly', (s) => s.getAll());
+	},
 	putProject(project: StoredProject): Promise<IDBValidKey> {
 		return tx(STORE_PROJECTS, 'readwrite', (s) => s.put(project));
 	},

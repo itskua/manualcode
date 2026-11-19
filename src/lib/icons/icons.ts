@@ -1,3 +1,5 @@
+import { detectLanguage, PLAINTEXT_LANGUAGE } from '$lib/languages/registry';
+
 export type IconId =
 	| 'html'
 	| 'css'
@@ -157,6 +159,11 @@ export function getIconForPath(filePath: string): IconDefinition {
 		if (EXT_MAP[ext]) {
 			return EXT_MAP[ext];
 		}
+	}
+
+	const detected = detectLanguage(filePath);
+	if (detected.id !== PLAINTEXT_LANGUAGE.id) {
+		return { id: detected.icon, label: detected.name, color: detected.color };
 	}
 
 	return DEFAULT_FILE_ICON;

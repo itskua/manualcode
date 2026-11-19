@@ -1,0 +1,17 @@
+{
+  "name": "ManualCode",
+  "short_name": "ManualCode",
+  "description": "Local-first in-browser multi-language code workbench.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#15181e",
+  "theme_color": "#15181e",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

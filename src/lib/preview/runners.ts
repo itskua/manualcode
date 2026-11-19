@@ -131,7 +131,7 @@ export function buildSvgDoc(file: ProjectFile, bridge: string): string {
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<script>${bridge}<\/script>
+	${bridge ? `<script>${bridge}<\/script>` : ''}
 	<style>
 		*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 		html, body {
@@ -223,7 +223,7 @@ export function buildPythonDoc(file: ProjectFile, files: ProjectFile[], bridge: 
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<script>${bridge}<\/script>
+	${bridge ? `<script>${bridge}<\/script>` : ''}
 	<style>
 		${RUNNER_BASE_STYLE}
 	</style>
@@ -327,7 +327,7 @@ export function buildLuaDoc(file: ProjectFile, files: ProjectFile[], bridge: str
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<script>${bridge}<\/script>
+	${bridge ? `<script>${bridge}<\/script>` : ''}
 	<style>
 		${RUNNER_BASE_STYLE}
 	</style>
@@ -437,7 +437,7 @@ export function buildPugDoc(clientJs: string, bridge: string, filePath: string):
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<script>${bridge}<\/script>
+	${bridge ? `<script>${bridge}<\/script>` : ''}
 	<style>
 		*, *::before, *::after { box-sizing: border-box; }
 		body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 16px; }
@@ -482,7 +482,7 @@ export function buildPugErrorDoc(message: string, bridge: string, filePath: stri
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<script>${bridge}<\/script>
+	${bridge ? `<script>${bridge}<\/script>` : ''}
 	<style>body{margin:0;font-family:ui-monospace,monospace;padding:16px;}.e{color:#dc2626;border:1px solid #fca5a5;background:#fef2f2;border-radius:6px;padding:12px;font-size:12px;white-space:pre-wrap;}</style>
 </head>
 <body><div class="e">[ManualCode] Could not compile '${escapeHtml(filePath)}' (pug): ${escapeHtml(message)}</div></body>
@@ -515,7 +515,7 @@ export function buildSvelteDoc(
 		}
 	}
 	<\/script>
-	<script>${bridge}<\/script>
+	${bridge ? `<script>${bridge}<\/script>` : ''}
 	${safeCss}
 	<style>
 		*, *::before, *::after { box-sizing: border-box; }

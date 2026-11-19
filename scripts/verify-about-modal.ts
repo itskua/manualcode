@@ -51,7 +51,8 @@ const pageSrc = fs.readFileSync(path.join(root, 'src/routes/+page.svelte'), 'utf
 assert(pageSrc.includes("import AboutModal from '$lib/layout/AboutModal.svelte'"), 'Page must import AboutModal');
 assert(pageSrc.includes('let aboutOpen = $state('), 'Page must have aboutOpen state');
 assert(pageSrc.includes('localStorage.getItem(\'mc-about-seen\') !== \'true\''), 'Page must auto-open on first visit');
-assert(pageSrc.includes("id: 'about'"), 'Page must register about command in CommandPalette');
+const commandsSrc = fs.readFileSync(path.join(root, 'src/lib/workbench/commands.ts'), 'utf-8');
+assert(commandsSrc.includes("id: 'about'"), 'Workbench commands must register about command in CommandPalette');
 assert(pageSrc.includes('<AboutModal open={aboutOpen}'), 'Page must render AboutModal component');
 
 console.log('✓ HeaderBar and +page.svelte integration verified.');

@@ -1,8 +1,33 @@
 import type { LocalProject, ProjectAsset, ProjectFile } from '$lib/types';
-import { idb, type StoredAsset, type StoredProject } from '$lib/idb';
+import { idb, type StoredProject } from '$lib/idb';
 import { defaultFiles, newId } from '$lib/project/template';
+import { getTemplate, type TemplateId } from '$lib/project/templates';
 
 const LOCAL_PROJECT_ID = 'local-default';
+const ACTIVE_PROJECT_KEY = 'mc-active-project';
+
+export interface ProjectSummary {
+	id: string;
+	name: string;
+	fileCount: number;
+	savedAt: number;
+}
+
+function readActiveProjectId(): string | null {
+	try {
+		return localStorage.getItem(ACTIVE_PROJECT_KEY);
+	} catch {
+		return null;
+	}
+}
+
+function writeActiveProjectId(id: string): void {
+	try {
+		localStorage.setItem(ACTIVE_PROJECT_KEY, id);
+	} catch {
+		/* private mode */
+	}
+}
 
 // Local-only: no size/count caps. Everything lives in the browser (IndexedDB)
 // and exports to a .zip — but the preview still renders in-memory, so truly
@@ -29,15 +54,42 @@ function toLocal(s: StoredProject): LocalProject {
 	};
 }
 
-export async function loadLocalProject(): Promise<LocalProject> {
-	const stored = await idb.getProject(LOCAL_PROJECT_ID);
+export async function listLocalProjects(): Promise<ProjectSummary[]> {
+	const all = await idb.getAllProjects();
+	return all
+		.filter((p) => p && typeof p.id === 'string' && Array.isArray(p.files))
+		.map((p) => ({
+			id: p.id,
+			name: p.name || 'Untitled manual',
+			fileCount: p.files.length,
+			savedAt: p.savedAt ?? 0
+		}))
+		.sort((a, b) => b.savedAt - a.savedAt);
+}
+
+export async function loadLocalProject(requestedId?: string): Promise<LocalProject> {
+	const targetId = requestedId ?? readActiveProjectId() ?? LOCAL_PROJECT_ID;
+	const stored = await idb.getProject(targetId);
 	if (stored && Array.isArray(stored.files) && stored.files.length > 0) {
 		const local = toLocal(stored);
-		local.assets = await loadAssets(LOCAL_PROJECT_ID);
+		local.assets = await loadAssets(targetId);
+		writeActiveProjectId(targetId);
 		return local;
 	}
+	if (!requestedId) {
+		const all = await idb.getAllProjects();
+		const fallback = all
+			.filter((p) => Array.isArray(p.files) && p.files.length > 0)
+			.sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0))[0];
+		if (fallback) {
+			const local = toLocal(fallback);
+			local.assets = await loadAssets(fallback.id);
+			writeActiveProjectId(fallback.id);
+			return local;
+		}
+	}
 	const fresh: LocalProject = {
-		id: LOCAL_PROJECT_ID,
+		id: requestedId ?? LOCAL_PROJECT_ID,
 		name: 'Untitled manual',
 		files: defaultFiles(),
 		assets: [],
@@ -45,7 +97,84 @@ export async function loadLocalProject(): Promise<LocalProject> {
 		rev: 1
 	};
 	await idb.putProject(toStored(fresh));
+	writeActiveProjectId(fresh.id);
 	return fresh;
+}
+
+export async function createLocalProject(
+	templateId: TemplateId = 'web',
+	customName?: string
+): Promise<LocalProject> {
+	const tpl = getTemplate(templateId);
+	const fresh: LocalProject = {
+		id: newId('proj'),
+		name: customName?.trim() || tpl.defaultName,
+		files: tpl.createFiles(),
+		assets: [],
+		savedAt: Date.now(),
+		rev: 1
+	};
+	await idb.putProject(toStored(fresh));
+	writeActiveProjectId(fresh.id);
+	return fresh;
+}
+
+export async function duplicateLocalProject(source: LocalProject): Promise<LocalProject> {
+	const now = Date.now();
+	const id = newId('proj');
+	const copy: LocalProject = {
+		id,
+		name: `${source.name} (copy)`,
+		files: source.files.map((f) => ({ ...f, id: newId('f'), updatedAt: now })),
+		assets: source.assets.map((a) => ({ ...a, id: newId('a'), updatedAt: now })),
+		savedAt: now,
+		rev: 1
+	};
+	await idb.putProject(toStored(copy));
+	for (const asset of copy.assets) {
+		await idb.putAsset({
+			key: `${copy.id}:${asset.id}`,
+			id: asset.id,
+			path: asset.path,
+			mime: asset.mime,
+			size: asset.size,
+			blob: asset.blob,
+			updatedAt: asset.updatedAt
+		});
+	}
+	writeActiveProjectId(copy.id);
+	return copy;
+}
+
+export async function saveImportedProject(project: LocalProject): Promise<LocalProject> {
+	await idb.putProject(toStored(project));
+	for (const asset of project.assets) {
+		await idb.putAsset({
+			key: `${project.id}:${asset.id}`,
+			id: asset.id,
+			path: asset.path,
+			mime: asset.mime,
+			size: asset.size,
+			blob: asset.blob,
+			updatedAt: asset.updatedAt
+		});
+	}
+	writeActiveProjectId(project.id);
+	return project;
+}
+
+export async function deleteLocalProject(projectId: string): Promise<boolean> {
+	const all = await idb.getAllProjects();
+	if (all.length <= 1) return false;
+	await idb.deleteProject(projectId);
+	const allAssets = await idb.getAllAssets();
+	const prefix = `${projectId}:`;
+	for (const asset of allAssets) {
+		if (asset.key.startsWith(prefix)) {
+			await idb.deleteAsset(asset.key);
+		}
+	}
+	return true;
 }
 
 async function loadAssets(projectId: string): Promise<ProjectAsset[]> {

@@ -69,7 +69,7 @@
 	<div
 		class="{direction === 'x' ? 'h-full w-px' : 'w-full h-px'} transition-colors {dragging
 			? 'bg-marker-500'
-			: 'bg-black/60 dark:bg-ink-800 group-hover:bg-marker-500'}"
+			: 'bg-paper-200 dark:bg-ink-800 group-hover:bg-marker-500'}"
 	></div>
 </div>
 

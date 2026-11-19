@@ -1,5 +1,5 @@
 import type { ProjectFile } from '$lib/types';
-import { PUG_CLIENT_PREFIX } from '$lib/preview/runners';
+import { PUG_CLIENT_PREFIX, buildSvelteDoc } from '$lib/preview/runners';
 
 /**
  * Markup/style preprocessors (Markdown, SCSS, Less, Svelte) — same lazy-chunk
@@ -175,44 +175,10 @@ export async function preprocessMarkupFiles(files: ProjectFile[]): Promise<Prepr
 		svelteFiles[0];
 
 	if (!hasHtml && primarySvelte) {
-		const svelteMountDoc = `<!doctype html>
-<html>
-<head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<script type="importmap">
-	{
-		"imports": {
-			"svelte": "https://esm.sh/svelte@5",
-			"svelte/": "https://esm.sh/svelte@5/"
-		}
-	}
-	<\/script>
-	<style>
-		*, *::before, *::after { box-sizing: border-box; }
-		body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 16px; }
-		${svelteCss}
-	</style>
-</head>
-<body>
-	<div id="app"></div>
-	<script type="module">
-		import { mount } from 'svelte';
-		const code = ${JSON.stringify(primarySvelte.content).replace(/</g, '\\u003c')};
-		const blob = new Blob([code], { type: 'text/javascript' });
-		const url = URL.createObjectURL(blob);
-		try {
-			const mod = await import(url);
-			URL.revokeObjectURL(url);
-			if (mod && mod.default) {
-				mount(mod.default, { target: document.getElementById('app') });
-			}
-		} catch (e) {
-			console.error('[ManualCode Svelte Mount Error]', e);
-		}
-	<\/script>
-</body>
-</html>`;
+		const svelteMountDoc = buildSvelteDoc(primarySvelte, '', {
+			js: primarySvelte.content,
+			css: svelteCss
+		});
 		processed = [
 			{ id: 'virtual-svelte-entry', path: 'index.html', content: svelteMountDoc, updatedAt: Date.now() },
 			...processed

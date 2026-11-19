@@ -268,15 +268,15 @@
 	});
 </script>
 
-<div class="flex h-full min-h-0 flex-col">
+<div class="flex h-full min-h-0 flex-col bg-paper-100/70 dark:bg-ink-900/60">
 	<div
-		class="flex h-8 shrink-0 items-center gap-1 border-b border-paper-200 bg-paper-100 px-2 dark:border-ink-800 dark:bg-ink-900"
+		class="flex h-9 shrink-0 items-center gap-1 border-b border-paper-200 px-3 dark:border-ink-800"
 	>
-		<span class="pane-label">01 Files</span>
+		<span class="pane-label">Files</span>
 		<div class="flex-1"></div>
 		<button
 			type="button"
-			class="flex h-7 w-7 sm:h-6 sm:w-6 items-center justify-center border border-paper-300 text-ink-500 hover:border-marker-500 hover:text-marker-600 dark:border-ink-700 dark:text-ink-400 dark:hover:border-marker-500 dark:hover:text-marker-400"
+			class="flex h-7 w-7 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-paper-200/80 hover:text-ink-900 sm:h-6 sm:w-6 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-ink-100"
 			title="New file"
 			aria-label="New file"
 			onclick={() => {
@@ -288,7 +288,7 @@
 		</button>
 		<button
 			type="button"
-			class="flex h-7 w-7 sm:h-6 sm:w-6 items-center justify-center border border-paper-300 text-ink-500 hover:border-marker-500 hover:text-marker-600 dark:border-ink-700 dark:text-ink-400 dark:hover:border-marker-500 dark:hover:text-marker-400"
+			class="flex h-7 w-7 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-paper-200/80 hover:text-ink-900 sm:h-6 sm:w-6 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-ink-100"
 			title="New folder"
 			aria-label="New folder"
 			onclick={() => {
@@ -300,7 +300,7 @@
 		</button>
 		<button
 			type="button"
-			class="flex h-7 w-7 sm:h-6 sm:w-6 items-center justify-center border border-paper-300 text-ink-500 hover:border-marker-500 hover:text-marker-600 dark:border-ink-700 dark:text-ink-400 dark:hover:border-marker-500 dark:hover:text-marker-400"
+			class="flex h-7 w-7 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-paper-200/80 hover:text-ink-900 sm:h-6 sm:w-6 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-ink-100"
 			title="Upload files (text opens in the editor, media stays as assets)"
 			aria-label="Upload files"
 			onclick={() => fileInput?.click()}
@@ -323,7 +323,6 @@
 	<div
 		role="region"
 		aria-label="Files and folders"
-		tabindex="0"
 		class="min-h-0 flex-1 overflow-y-auto py-1 {dropTarget === '__root__'
 			? 'outline outline-1 -outline-offset-1 outline-marker-500'
 			: ''}"
@@ -349,12 +348,12 @@
 				</div>
 			{:else}
 				<div
-					class="group flex cursor-pointer items-center gap-1.5 py-1.5 sm:py-1 pr-2 font-mono text-[12px] {file.id ===
+					class="group mx-1.5 flex cursor-pointer items-center gap-2 rounded-md py-1.5 pr-1.5 font-mono text-[12px] transition-colors sm:py-1 {file.id ===
 					activeId
-						? 'bg-marker-500/15 text-ink-900 dark:text-marker-300'
+						? 'bg-paper-200/80 font-medium text-ink-900 dark:bg-ink-800 dark:text-ink-100'
 						: dropTarget === `file:${file.id}`
 							? 'bg-marker-500/15 text-ink-900 dark:text-marker-300'
-							: 'text-ink-600 hover:bg-paper-100 dark:text-ink-300 dark:hover:bg-ink-900'} {dragId ===
+							: 'text-ink-600 hover:bg-paper-200/50 hover:text-ink-900 dark:text-ink-300 dark:hover:bg-ink-850 dark:hover:text-ink-100'} {dragId ===
 					file.id
 						? 'opacity-50'
 						: ''}"
@@ -386,10 +385,10 @@
 				>
 					<FileIcon path={file.path} size={13} class="shrink-0" />
 					<span class="flex-1 truncate">{baseName(file.path)}</span>
-					<div class="flex shrink-0 items-center gap-1">
+					<div class="mc-row-actions flex shrink-0 items-center gap-0.5">
 						<button
 							type="button"
-							class="flex h-6 w-6 items-center justify-center border border-paper-300 text-[13px] leading-none text-ink-500 hover:border-marker-500 hover:text-marker-600 dark:border-ink-700 dark:text-ink-400 dark:hover:border-marker-500 dark:hover:text-marker-400"
+							class="flex h-6 w-6 items-center justify-center rounded text-[11px] leading-none text-ink-400 transition-colors hover:bg-paper-300/60 hover:text-ink-900 sm:h-5 sm:w-5 dark:hover:bg-ink-700 dark:hover:text-ink-100"
 							title="Rename file"
 							aria-label="Rename {file.path}"
 							onclick={(e) => {
@@ -402,7 +401,7 @@
 						</button>
 						<button
 							type="button"
-							class="flex h-6 w-6 items-center justify-center border border-paper-300 text-[13px] leading-none text-ink-500 hover:border-signal-red hover:text-signal-red dark:border-ink-700 dark:text-ink-400"
+							class="flex h-6 w-6 items-center justify-center rounded text-[11px] leading-none text-ink-400 transition-colors hover:bg-signal-red/15 hover:text-signal-red sm:h-5 sm:w-5"
 							title="Delete file"
 							aria-label="Delete {file.path}"
 							onclick={(e) => {
@@ -419,7 +418,7 @@
 
 		{#snippet assetnode(asset: ProjectAsset, depth: number)}
 			<div
-				class="group flex cursor-pointer items-center gap-1.5 py-1.5 sm:py-1 pr-2 font-mono text-[12px] text-ink-600 hover:bg-paper-100 dark:text-ink-300 dark:hover:bg-ink-900"
+				class="group mx-1.5 flex cursor-pointer items-center gap-2 rounded-md py-1.5 pr-1.5 font-mono text-[12px] text-ink-600 transition-colors hover:bg-paper-200/50 hover:text-ink-900 sm:py-1 dark:text-ink-300 dark:hover:bg-ink-850 dark:hover:text-ink-100"
 				style="padding-left: {8 + depth * 12}px"
 				title="{asset.path} — {formatSize(asset.size)} — click to open"
 				role="button"
@@ -432,7 +431,7 @@
 				<span class="hidden text-[10px] text-ink-400 sm:group-hover:block">{formatSize(asset.size)}</span>
 				<button
 					type="button"
-					class="flex h-6 w-6 shrink-0 items-center justify-center border border-paper-300 text-[13px] leading-none text-ink-500 hover:border-signal-red hover:text-signal-red dark:border-ink-700 dark:text-ink-400"
+					class="mc-row-actions flex h-5 w-5 shrink-0 items-center justify-center rounded text-[11px] leading-none text-ink-400 transition-colors hover:bg-signal-red/15 hover:text-signal-red"
 					title="Delete asset"
 					aria-label="Delete {asset.path}"
 					onclick={(e) => {
@@ -463,9 +462,9 @@
 				</div>
 			{:else}
 			<div
-				class="group flex cursor-pointer items-center gap-1 py-1.5 sm:py-1 pr-2 font-mono text-[12px] {isDropTarget
-					? 'bg-marker-500/20 text-ink-900 dark:text-marker-300'
-					: 'text-ink-600 hover:bg-paper-100 dark:text-ink-300 dark:hover:bg-ink-900'}"
+				class="group mx-1.5 flex cursor-pointer items-center gap-1.5 rounded-md py-1.5 pr-1.5 font-mono text-[12px] transition-colors sm:py-1 {isDropTarget
+					? 'bg-marker-500/15 text-ink-900 dark:text-marker-300'
+					: 'text-ink-600 hover:bg-paper-200/50 hover:text-ink-900 dark:text-ink-300 dark:hover:bg-ink-850 dark:hover:text-ink-100'}"
 				style="padding-left: {8 + depth * 12}px"
 				role="button"
 				tabindex="0"
@@ -482,10 +481,10 @@
 				<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 text-ink-400 dark:text-ink-500"><path d={isCollapsed ? 'M9 18l6-6-6-6' : 'M6 9l6 6 6-6'} /></svg>
 				<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 text-ink-400 dark:text-ink-500"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" /></svg>
 				<span class="flex-1 truncate">{dir.name}</span>
-				<div class="flex shrink-0 items-center gap-1">
+				<div class="mc-row-actions flex shrink-0 items-center gap-0.5">
 					<button
 						type="button"
-						class="flex h-6 w-6 items-center justify-center border border-paper-300 text-[13px] leading-none text-ink-500 hover:border-marker-500 hover:text-marker-600 dark:border-ink-700 dark:text-ink-400 dark:hover:border-marker-500 dark:hover:text-marker-400"
+						class="flex h-6 w-6 items-center justify-center rounded text-[11px] leading-none text-ink-400 transition-colors hover:bg-paper-300/60 hover:text-ink-900 sm:h-5 sm:w-5 dark:hover:bg-ink-700 dark:hover:text-ink-100"
 						title="Rename folder"
 						aria-label="Rename folder {dir.name}"
 						onclick={(e) => {
@@ -498,7 +497,7 @@
 					</button>
 					<button
 						type="button"
-						class="flex h-6 w-6 shrink-0 items-center justify-center border border-paper-300 text-[13px] leading-none text-ink-500 hover:border-signal-red hover:text-signal-red dark:border-ink-700 dark:text-ink-400"
+						class="flex h-5 w-5 shrink-0 items-center justify-center rounded text-[11px] leading-none text-ink-400 transition-colors hover:bg-signal-red/15 hover:text-signal-red"
 						title="Delete folder and its files"
 						aria-label="Delete folder {dir.name}"
 						onclick={(e) => {
@@ -551,12 +550,11 @@
 		{/if}
 	</div>
 
-	<div class="flex h-9 shrink-0 items-center gap-2 border-t border-paper-200 bg-paper-100 px-2 dark:border-ink-800 dark:bg-ink-900">
-		<span class="pane-label">Theme</span>
-		<div class="flex-1"></div>
+	<div class="flex h-9 shrink-0 items-center justify-between border-t border-paper-200 px-3 dark:border-ink-800">
+		<span class="pane-label">Appearance</span>
 		<button
 			type="button"
-			class="px-2 py-1 text-[12px] text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100"
+			class="rounded-md px-2 py-1 text-[11px] font-medium text-ink-500 transition-colors hover:bg-paper-200/70 hover:text-ink-900 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-ink-100"
 			onclick={ontheme}
 			title="Toggle dark/light theme"
 		>

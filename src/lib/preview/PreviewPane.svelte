@@ -5,12 +5,16 @@
 	let {
 		doc,
 		runToken = 0,
+		expanded = false,
+		ontoggleexpand,
 		onconsole,
 		onstatus
 	}: {
 		doc: string;
 		/** bump to force a full iframe reload even if `doc` is unchanged */
 		runToken?: number;
+		expanded?: boolean;
+		ontoggleexpand?: () => void;
 		onconsole: (level: ConsoleLevel, parts: string[]) => void;
 		onstatus?: (status: PreviewStatus) => void;
 	} = $props();
@@ -239,17 +243,17 @@
 	];
 </script>
 
-<div class="flex h-full min-h-0 flex-col">
+<div class="flex h-full min-h-0 flex-col bg-paper-50 dark:bg-ink-950">
 	<div
-		class="flex h-8 shrink-0 items-center gap-1 overflow-x-auto border-b border-paper-200 bg-paper-100 px-2 dark:border-ink-800 dark:bg-ink-900"
+		class="flex h-9 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-paper-200 bg-paper-100/80 px-3 dark:border-ink-800 dark:bg-ink-900/80"
 	>
-		<span class="pane-label mr-1 sm:mr-2 shrink-0">03 Preview</span>
-		<div class="flex shrink-0 items-center border border-paper-300 dark:border-ink-700">
+		<span class="pane-label mr-1 shrink-0">Preview</span>
+		<div class="flex shrink-0 items-center rounded-md bg-paper-200/70 p-0.5 dark:bg-ink-800">
 			{#each VIEWPORTS as v (v.id)}
 				<button
 					type="button"
-					class="px-1.5 py-0.5 text-[11px] sm:px-2 {viewport === v.id
-						? 'bg-marker-500 font-medium text-ink-950'
+					class="rounded px-2 py-0.5 text-[11px] font-medium transition-colors {viewport === v.id
+						? 'bg-paper-50 text-ink-900 shadow-xs dark:bg-ink-900 dark:text-ink-100'
 						: 'text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100'}"
 					onclick={() => (viewport = v.id)}
 				>
@@ -261,7 +265,7 @@
 		<div class="flex-1"></div>
 		<button
 			type="button"
-			class="flex shrink-0 items-center gap-1 px-1.5 py-0.5 text-[11px] text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100"
+			class="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-ink-500 transition-colors hover:bg-paper-200/70 hover:text-ink-900 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-ink-100"
 			title="Reload preview"
 			aria-label="Reload preview"
 			onclick={refresh}
@@ -271,39 +275,55 @@
 		</button>
 		<button
 			type="button"
-			class="flex shrink-0 items-center gap-1 px-1.5 py-0.5 text-[11px] text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100"
+			class="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-ink-500 transition-colors hover:bg-paper-200/70 hover:text-ink-900 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-ink-100"
 			title="Download preview as .html (sandboxed export)"
 			aria-label="Download preview as HTML file"
 			onclick={downloadPreviewHtml}
 		>
 			<span>⭳</span>
-			<span class="hidden sm:inline">Export</span>
+			<span class="hidden sm:inline">HTML</span>
 		</button>
+		{#if ontoggleexpand}
+			<button
+				type="button"
+				class="hidden shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors sm:flex {expanded
+					? 'bg-paper-200 text-ink-900 dark:bg-ink-800 dark:text-ink-100'
+					: 'text-ink-500 hover:bg-paper-200/70 hover:text-ink-900 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-ink-100'}"
+				title={expanded ? 'Restore split layout (Esc)' : 'Expand preview to full window'}
+				aria-label={expanded ? 'Restore split layout' : 'Expand preview'}
+				aria-pressed={expanded}
+				onclick={ontoggleexpand}
+			>
+				<span>{expanded ? '⤡' : '⤢'}</span>
+				<span>{expanded ? 'Restore' : 'Expand'}</span>
+			</button>
+		{/if}
 	</div>
 
-	<div class="relative min-h-0 flex-1 bg-paper-200/50 dark:bg-ink-950">
+	<div class="relative min-h-0 flex-1 bg-paper-100/70 dark:bg-ink-950">
 		{#if status === 'stuck'}
 			<div
-				class="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-3 border-b border-signal-red/40 bg-signal-red/10 px-3 py-1.5 text-[12px] text-signal-red"
+				class="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-3 border-b border-signal-red/30 bg-signal-red/10 px-3 py-2 text-[12px] text-signal-red backdrop-blur-sm"
 			>
 				<span>Preview seems hung — no response {READY_TIMEOUT_MS / 1000}s after load.</span>
 				<button
 					type="button"
-					class="border border-signal-red/60 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide hover:bg-signal-red/20"
+					class="rounded-md border border-signal-red/40 px-2.5 py-0.5 text-[11px] font-medium hover:bg-signal-red/20"
 					onclick={refresh}
 				>
 					Reset preview
 				</button>
 			</div>
 		{/if}
-		<div class="flex h-full overflow-auto {viewport === 'full' ? '' : 'py-3'}">
+		<div class="flex h-full overflow-auto {viewport === 'full' ? '' : 'py-4'}">
 			<iframe
 				bind:this={iframe}
 				title="Preview"
 				sandbox="allow-scripts"
-				class="h-full border-paper-300 bg-white dark:border-ink-700 {viewport === 'full'
+				allow="fullscreen"
+				class="h-full border-paper-200 bg-white dark:border-ink-800 {viewport === 'full'
 					? 'w-full'
-					: 'm-auto shrink-0 border shadow-sm'}"
+					: 'm-auto shrink-0 rounded-lg border shadow-lg'}"
 				style="width: {VIEWPORT_WIDTH[viewport]}"
 				onload={onLoad}
 			></iframe>

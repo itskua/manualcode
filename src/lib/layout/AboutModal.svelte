@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { listLanguages } from '$lib/languages/registry';
+
+	const languageCount = listLanguages().length;
 
 	let {
 		open = false,
@@ -12,14 +15,22 @@
 	let dontShowAgain = $state(false);
 
 	onMount(() => {
-		dontShowAgain = localStorage.getItem('mc-about-seen') === 'true';
+		try {
+			dontShowAgain = localStorage.getItem('mc-about-seen') === 'true';
+		} catch {
+			/* private mode */
+		}
 	});
 
 	function handleClose() {
-		if (dontShowAgain) {
-			localStorage.setItem('mc-about-seen', 'true');
-		} else {
-			localStorage.removeItem('mc-about-seen');
+		try {
+			if (dontShowAgain) {
+				localStorage.setItem('mc-about-seen', 'true');
+			} else {
+				localStorage.removeItem('mc-about-seen');
+			}
+		} catch {
+			/* private mode */
 		}
 		onclose();
 	}
@@ -37,32 +48,33 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/70 p-3 sm:p-6 backdrop-blur-[2px] select-none"
+		class="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/55 p-3 backdrop-blur-sm select-none sm:p-6"
 		role="presentation"
 		onclick={(e) => {
 			if (e.target === e.currentTarget) handleClose();
 		}}
 	>
 		<div
-			class="flex max-h-[90vh] w-full max-w-2xl flex-col border border-paper-300 bg-paper-50 shadow-2xl dark:border-ink-700 dark:bg-ink-900 select-text"
+			class="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-paper-200 bg-paper-50 shadow-2xl ring-1 ring-black/5 select-text dark:border-ink-800 dark:bg-ink-900 dark:ring-white/5"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="about-modal-title"
 		>
 			<!-- Header -->
 			<div
-				class="flex h-12 shrink-0 items-center justify-between border-b border-paper-200 bg-paper-100 px-4 dark:border-ink-800 dark:bg-ink-850"
+				class="flex h-13 shrink-0 items-center justify-between border-b border-paper-200 bg-paper-50 px-5 dark:border-ink-800 dark:bg-ink-900"
 			>
-				<div class="flex items-baseline gap-1.5">
-					<span class="text-[14px] font-bold tracking-tight text-ink-900 dark:text-ink-100">MANUAL</span>
-					<span class="bg-marker-500 px-1 text-[14px] font-bold tracking-tight text-ink-950">CODE</span>
-					<span class="ml-2 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-500 dark:text-ink-400">
-						SPECIFICATION & GUIDE
+				<div class="flex items-baseline gap-2">
+					<span class="text-[14px] font-semibold tracking-tight text-ink-900 dark:text-ink-100">
+						Manual<span class="text-marker-600 dark:text-marker-400">Code</span>
+					</span>
+					<span class="text-[11px] text-ink-400 dark:text-ink-500">
+						User Guide
 					</span>
 				</div>
 				<button
 					type="button"
-					class="flex h-7 w-7 items-center justify-center text-ink-400 hover:text-signal-red dark:hover:text-signal-red"
+					class="flex h-7 w-7 items-center justify-center rounded-md text-ink-400 transition-colors hover:bg-paper-200/70 hover:text-ink-900 dark:hover:bg-ink-800 dark:hover:text-ink-100"
 					aria-label="Close user guide"
 					onclick={handleClose}
 				>
@@ -129,7 +141,7 @@
 						</div>
 					</div>
 					<div class="mt-2 text-[11px] text-ink-500 dark:text-ink-400">
-						CodeMirror 6 syntax highlighting & vector icons are included for <strong>50+ languages</strong>: Python, Rust, Go, C, C++, Java, PHP, SQL, Shell, JSON, YAML, Docker, Git, and more.
+						CodeMirror 6 syntax highlighting, per-tab history, and a live language picker are included for <strong>{languageCount} languages</strong>: Python, Rust, Go, C, C++, C#, Java, Kotlin, Swift, Ruby, Lua, PHP, SQL, Shell, PowerShell, JSON, YAML, TOML, Dockerfile, LaTeX, and more.
 					</div>
 				</section>
 
@@ -171,19 +183,19 @@
 
 			<!-- Footer -->
 			<div
-				class="flex h-14 shrink-0 items-center justify-between border-t border-paper-200 bg-paper-100 px-4 dark:border-ink-800 dark:bg-ink-850"
+				class="flex h-14 shrink-0 items-center justify-between border-t border-paper-200 bg-paper-100/70 px-5 dark:border-ink-800 dark:bg-ink-900"
 			>
-				<label class="flex items-center gap-2 text-[12px] text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100 cursor-pointer">
+				<label class="flex cursor-pointer items-center gap-2 text-[12px] text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100">
 					<input
 						type="checkbox"
 						bind:checked={dontShowAgain}
-						class="accent-marker-500 h-3.5 w-3.5"
+						class="accent-marker-500 h-3.5 w-3.5 rounded"
 					/>
 					<span>Don’t show automatically on launch</span>
 				</label>
 				<button
 					type="button"
-					class="bg-marker-500 px-4 py-1.5 text-[12px] font-bold uppercase tracking-wider text-ink-950 hover:bg-marker-400 transition-colors"
+					class="rounded-md bg-ink-900 px-4 py-1.5 text-[12px] font-medium text-paper-50 transition-colors hover:bg-ink-800 dark:bg-marker-500 dark:text-ink-950 dark:hover:bg-marker-400"
 					onclick={handleClose}
 				>
 					Start Coding

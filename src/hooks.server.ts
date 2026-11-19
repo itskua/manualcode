@@ -19,8 +19,11 @@ import type { Handle } from '@sveltejs/kit';
  *   stripped by DOMPurify (F6); this header is the second layer.
  * - `frame-src 'self'` + `frame-ancestors 'self'`: preview uses `srcdoc`
  *   (allowed), the app cannot be iframed by others (clickjacking).
- * - Sandbox-only CDN runtimes (Pyodide, Fengari, esm.sh) load inside the
- *   opaque-origin iframe and are unaffected by this policy.
+ * - `srcdoc` iframes inherit the parent document's CSP list in Chromium/Firefox.
+ *   Allowing `https://esm.sh`, `https://cdn.jsdelivr.net`, and `https://unpkg.com`
+ *   in `script-src` and `connect-src` lets sandboxed preview projects load npm
+ *   packages (`package.json` import maps, Three.js, Svelte 5, Pyodide, Fengari)
+ *   while the app itself never loads external scripts.
  */
 export const handle: Handle = async ({ event, resolve }) => {
 	const response = await resolve(event);
@@ -40,7 +43,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		'Content-Security-Policy',
 		[
 			"default-src 'self'",
-			"script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:",
+			"script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: data: https://esm.sh https://cdn.jsdelivr.net https://unpkg.com",
 			"style-src 'self' 'unsafe-inline'",
 			"img-src 'self' data: blob:",
 			"media-src 'self' data: blob:",
@@ -52,7 +55,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 			// object-src stays 'none' so <object>/<embed> cannot execute.
 			"frame-src 'self'",
 			"frame-ancestors 'self'",
-			"connect-src 'self' blob: data:",
+			"connect-src 'self' blob: data: https://esm.sh https://cdn.jsdelivr.net https://unpkg.com",
 			"object-src 'none'",
 			"base-uri 'self'",
 			"form-action 'self'"

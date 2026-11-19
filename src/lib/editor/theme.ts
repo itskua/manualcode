@@ -9,48 +9,51 @@ import { tags as t } from '@lezer/highlight';
 
 const inkDark = EditorView.theme(
 	{
-		'&': { color: '#cdd3e0', backgroundColor: '#15181e' },
-		'.cm-content': { caretColor: '#fbbf4e' },
-		'.cm-cursor, .cm-dropCursor': { borderLeftColor: '#fbbf4e' },
+		'&': { color: '#d1d6e0', backgroundColor: '#0b0d10' },
+		'.cm-content': { caretColor: '#fbbf24' },
+		'.cm-cursor, .cm-dropCursor': { borderLeftColor: '#fbbf24' },
 		// Long selector mirrors CodeMirror's own default rule — without it the
 		// default wins on specificity and ours never applies.
 		'&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection':
 			{
-				backgroundColor: '#2b3848'
+				backgroundColor: '#253244'
 			},
 		// Must be translucent; an opaque background covers the selection layer underneath
-		'.cm-activeLine': { backgroundColor: 'rgba(255, 255, 255, 0.04)' },
-		'.cm-activeLineGutter': { backgroundColor: '#1a1e25', color: '#cdd3e0' },
-		'.cm-gutters': { backgroundColor: '#15181e', color: '#59637a', border: 'none' },
-		'.cm-lineNumbers .cm-gutterElement': { padding: '0 10px 0 14px' },
-		'.cm-foldGutter .cm-gutterElement': { color: '#59637a' },
-		'.cm-foldGutter .cm-gutterElement:hover': { color: '#fbbf4e' },
-		'.cm-matchingBracket': { backgroundColor: '#2b313b', outline: '1px solid #f59e0b', color: 'inherit' },
-		'.cm-nonmatchingBracket': { color: '#7d879e' },
-		'.cm-selectionMatch': { backgroundColor: '#2b313b80' },
-		'.cm-searchMatch': { backgroundColor: '#f59e0b40', outline: '1px solid #f59e0b80' },
-		'.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: '#f59e0b80' },
-		'.cm-panels': { backgroundColor: '#1a1e25', color: '#cdd3e0', borderBottom: '1px solid #2b313b' },
+		'.cm-activeLine': { backgroundColor: 'rgba(255, 255, 255, 0.03)' },
+		'.cm-activeLineGutter': { backgroundColor: '#111318', color: '#ebedf2' },
+		'.cm-gutters': { backgroundColor: '#0b0d10', color: '#525b6d', border: 'none' },
+		'.cm-lineNumbers .cm-gutterElement': { padding: '0 12px 0 16px' },
+		'.cm-foldGutter .cm-gutterElement': { color: '#525b6d' },
+		'.cm-foldGutter .cm-gutterElement:hover': { color: '#fbbf24' },
+		'.cm-matchingBracket': { backgroundColor: '#232834', outline: '1px solid #f59e0b80', borderRadius: '2px', color: 'inherit' },
+		'.cm-nonmatchingBracket': { color: '#8790a2' },
+		'.cm-selectionMatch': { backgroundColor: '#23283480', borderRadius: '2px' },
+		'.cm-searchMatch': { backgroundColor: '#f59e0b33', outline: '1px solid #f59e0b66', borderRadius: '2px' },
+		'.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: '#f59e0b66' },
+		'.cm-panels': { backgroundColor: '#111318', color: '#d1d6e0', borderBottom: '1px solid #1e222b' },
 		'.cm-panels input, .cm-panels button': {
-			backgroundColor: '#20252d',
-			color: '#cdd3e0',
-			border: '1px solid #3a4250',
+			backgroundColor: '#171a21',
+			color: '#d1d6e0',
+			border: '1px solid #2a2f3a',
+			borderRadius: '6px',
 			fontFamily: 'inherit'
 		},
-		'.cm-panel button[name=close]': { color: '#7d879e' },
+		'.cm-panel button[name=close]': { color: '#8790a2', border: 'none', background: 'transparent' },
 		'.cm-tooltip': {
-			backgroundColor: '#20252d',
-			border: '1px solid #3a4250',
-			color: '#cdd3e0'
+			backgroundColor: '#171a21',
+			border: '1px solid #2a2f3a',
+			borderRadius: '8px',
+			overflow: 'hidden',
+			color: '#d1d6e0'
 		},
 		'.cm-tooltip.cm-tooltip-autocomplete > ul': {
 			fontFamily: 'var(--font-mono)',
 			maxHeight: '220px'
 		},
-		'.cm-tooltip-autocomplete ul li[aria-selected]': { backgroundColor: '#2b313b', color: '#ffd28a' },
-		'.cm-completionLabel': { color: '#cdd3e0' },
-		'.cm-completionDetail': { color: '#7d879e', fontStyle: 'normal' },
-		'.cm-snippetField': { backgroundColor: '#2b313b' }
+		'.cm-tooltip-autocomplete ul li[aria-selected]': { backgroundColor: '#1e222b', color: '#fcd34d' },
+		'.cm-completionLabel': { color: '#d1d6e0' },
+		'.cm-completionDetail': { color: '#8790a2', fontStyle: 'normal' },
+		'.cm-snippetField': { backgroundColor: '#1e222b', borderRadius: '2px' }
 	},
 	{ dark: true }
 );
@@ -59,62 +62,75 @@ const highlightDark = HighlightStyle.define([
 	{ tag: t.comment, color: '#59637a', fontStyle: 'italic' },
 	{ tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.atom], color: '#fbbf4e' },
 	{ tag: [t.string, t.special(t.string)], color: '#86d993' },
-	{ tag: [t.number, t.bool, t.null], color: '#7db4f5' },
+	{ tag: [t.regexp, t.escape], color: '#f59e0b' },
+	{ tag: [t.number, t.bool, t.null, t.self], color: '#7db4f5' },
 	{ tag: [t.tagName], color: '#f59e0b' },
 	{ tag: [t.attributeName], color: '#f0c74e' },
 	{ tag: [t.attributeValue], color: '#86d993' },
-	{ tag: [t.function(t.variableName), t.function(t.propertyName)], color: '#8ec3f0' },
+	{ tag: [t.function(t.variableName), t.function(t.propertyName), t.macroName], color: '#8ec3f0' },
 	{ tag: [t.propertyName, t.definition(t.propertyName)], color: '#cdd3e0' },
 	{ tag: [t.variableName, t.definition(t.variableName)], color: '#e4e8f0' },
 	{ tag: [t.operator, t.punctuation, t.separator, t.bracket], color: '#a5aec2' },
-	{ tag: [t.className, t.typeName], color: '#ffd28a' },
-	{ tag: [t.meta, t.processingInstruction], color: '#7d879e' },
+	{ tag: [t.className, t.typeName, t.namespace], color: '#ffd28a' },
+	{ tag: [t.meta, t.processingInstruction, t.labelName], color: '#7d879e' },
+	{ tag: t.heading, color: '#fbbf4e', fontWeight: 'bold' },
+	{ tag: t.strong, fontWeight: 'bold' },
+	{ tag: t.emphasis, fontStyle: 'italic' },
+	{ tag: t.strikethrough, textDecoration: 'line-through' },
+	{ tag: [t.link, t.url], color: '#7db4f5', textDecoration: 'underline' },
+	{ tag: t.inserted, color: '#86d993' },
+	{ tag: t.deleted, color: '#f87171' },
+	{ tag: t.changed, color: '#fbbf4e' },
 	{ tag: t.invalid, color: '#f87171', textDecoration: 'underline' }
 ]);
 
 const inkLight = EditorView.theme(
 	{
-		'&': { color: '#20252d', backgroundColor: '#faf9f6' },
-		'.cm-content': { caretColor: '#b45309' },
-		'.cm-cursor, .cm-dropCursor': { borderLeftColor: '#b45309' },
+		'&': { color: '#111318', backgroundColor: '#ffffff' },
+		'.cm-content': { caretColor: '#d97706' },
+		'.cm-cursor, .cm-dropCursor': { borderLeftColor: '#d97706' },
 		// Long selector mirrors CodeMirror's own default rule — without it the
 		// default lavender/gray wins on specificity and ours never applies.
 		'&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection':
 			{
-				backgroundColor: '#fbbf4e66'
+				backgroundColor: '#fbbf244d'
 			},
 		// Must be translucent; an opaque background covers the selection layer underneath
-		'.cm-activeLine': { backgroundColor: 'rgba(0, 0, 0, 0.035)' },
-		'.cm-activeLineGutter': { backgroundColor: '#f3f1ea', color: '#20252d' },
-		'.cm-gutters': { backgroundColor: '#faf9f6', color: '#a5aec2', border: 'none' },
-		'.cm-lineNumbers .cm-gutterElement': { padding: '0 10px 0 14px' },
-		'.cm-foldGutter .cm-gutterElement': { color: '#a5aec2' },
-		'.cm-foldGutter .cm-gutterElement:hover': { color: '#b45309' },
-		'.cm-matchingBracket': { backgroundColor: '#e7e3d7', outline: '1px solid #d97706', color: 'inherit' },
-		'.cm-nonmatchingBracket': { color: '#7d879e' },
-		'.cm-selectionMatch': { backgroundColor: '#e7e3d780' },
-		'.cm-searchMatch': { backgroundColor: '#f59e0b33', outline: '1px solid #f59e0b66' },
-		'.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: '#f59e0b66' },
-		'.cm-panels': { backgroundColor: '#f3f1ea', color: '#20252d', borderBottom: '1px solid rgb(0 0 0 / 0.6)' },
+		'.cm-activeLine': { backgroundColor: 'rgba(15, 23, 42, 0.03)' },
+		'.cm-activeLineGutter': { backgroundColor: '#fafafa', color: '#111318' },
+		'.cm-gutters': { backgroundColor: '#ffffff', color: '#aeb5c4', border: 'none' },
+		'.cm-lineNumbers .cm-gutterElement': { padding: '0 12px 0 16px' },
+		'.cm-foldGutter .cm-gutterElement': { color: '#aeb5c4' },
+		'.cm-foldGutter .cm-gutterElement:hover': { color: '#d97706' },
+		'.cm-matchingBracket': { backgroundColor: '#f1f3f6', outline: '1px solid #f59e0b80', borderRadius: '2px', color: 'inherit' },
+		'.cm-nonmatchingBracket': { color: '#8790a2' },
+		'.cm-selectionMatch': { backgroundColor: '#e9ebef99', borderRadius: '2px' },
+		'.cm-searchMatch': { backgroundColor: '#f59e0b2b', outline: '1px solid #f59e0b66', borderRadius: '2px' },
+		'.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: '#f59e0b55' },
+		'.cm-panels': { backgroundColor: '#fafafa', color: '#111318', borderBottom: '1px solid #e9ebef' },
 		'.cm-panels input, .cm-panels button': {
-			backgroundColor: '#faf9f6',
-			color: '#20252d',
-			border: '1px solid rgb(0 0 0 / 0.6)',
+			backgroundColor: '#ffffff',
+			color: '#111318',
+			border: '1px solid #d4d8e0',
+			borderRadius: '6px',
 			fontFamily: 'inherit'
 		},
-		'.cm-panel button[name=close]': { color: '#7d879e' },
+		'.cm-panel button[name=close]': { color: '#8790a2', border: 'none', background: 'transparent' },
 		'.cm-tooltip': {
-			backgroundColor: '#faf9f6',
-			border: '1px solid rgb(0 0 0 / 0.6)',
-			color: '#20252d'
+			backgroundColor: '#ffffff',
+			border: '1px solid #e9ebef',
+			borderRadius: '8px',
+			overflow: 'hidden',
+			boxShadow: '0 8px 24px rgba(15, 23, 42, 0.08)',
+			color: '#111318'
 		},
 		'.cm-tooltip.cm-tooltip-autocomplete > ul': {
 			fontFamily: 'var(--font-mono)',
 			maxHeight: '220px'
 		},
-		'.cm-tooltip-autocomplete ul li[aria-selected]': { backgroundColor: '#f3f1ea', color: '#b45309' },
-		'.cm-completionDetail': { color: '#7d879e', fontStyle: 'normal' },
-		'.cm-snippetField': { backgroundColor: '#e7e3d7' }
+		'.cm-tooltip-autocomplete ul li[aria-selected]': { backgroundColor: '#f6f7f9', color: '#b45309' },
+		'.cm-completionDetail': { color: '#8790a2', fontStyle: 'normal' },
+		'.cm-snippetField': { backgroundColor: '#f1f3f6', borderRadius: '2px' }
 	},
 	{ dark: false }
 );
@@ -123,16 +139,25 @@ const highlightLight = HighlightStyle.define([
 	{ tag: t.comment, color: '#8a93a8', fontStyle: 'italic' },
 	{ tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.atom], color: '#b45309' },
 	{ tag: [t.string, t.special(t.string)], color: '#2e7d43' },
-	{ tag: [t.number, t.bool, t.null], color: '#1d5cc4' },
+	{ tag: [t.regexp, t.escape], color: '#d97706' },
+	{ tag: [t.number, t.bool, t.null, t.self], color: '#1d5cc4' },
 	{ tag: [t.tagName], color: '#d97706' },
 	{ tag: [t.attributeName], color: '#a16207' },
 	{ tag: [t.attributeValue], color: '#2e7d43' },
-	{ tag: [t.function(t.variableName), t.function(t.propertyName)], color: '#1d5cc4' },
+	{ tag: [t.function(t.variableName), t.function(t.propertyName), t.macroName], color: '#1d5cc4' },
 	{ tag: [t.propertyName, t.definition(t.propertyName)], color: '#20252d' },
 	{ tag: [t.variableName, t.definition(t.variableName)], color: '#101216' },
 	{ tag: [t.operator, t.punctuation, t.separator, t.bracket], color: '#59637a' },
-	{ tag: [t.className, t.typeName], color: '#9a6a00' },
-	{ tag: [t.meta, t.processingInstruction], color: '#7d879e' },
+	{ tag: [t.className, t.typeName, t.namespace], color: '#9a6a00' },
+	{ tag: [t.meta, t.processingInstruction, t.labelName], color: '#7d879e' },
+	{ tag: t.heading, color: '#b45309', fontWeight: 'bold' },
+	{ tag: t.strong, fontWeight: 'bold' },
+	{ tag: t.emphasis, fontStyle: 'italic' },
+	{ tag: t.strikethrough, textDecoration: 'line-through' },
+	{ tag: [t.link, t.url], color: '#1d5cc4', textDecoration: 'underline' },
+	{ tag: t.inserted, color: '#2e7d43' },
+	{ tag: t.deleted, color: '#dc2626' },
+	{ tag: t.changed, color: '#b45309' },
 	{ tag: t.invalid, color: '#dc2626', textDecoration: 'underline' }
 ]);
 

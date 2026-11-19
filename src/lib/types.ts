@@ -1,3 +1,5 @@
+import type { LanguageId } from '$lib/languages/registry';
+
 /** A single text file in a project. Binary assets are modeled separately (stage 2+). */
 export interface ProjectFile {
 	id: string;
@@ -6,7 +8,7 @@ export interface ProjectFile {
 	updatedAt: number;
 }
 
-export type FileLanguage = 'html' | 'css' | 'javascript' | 'json' | 'unknown';
+export type FileLanguage = LanguageId;
 
 /** A binary asset (image, font, …) stored as a Blob. */
 export interface ProjectAsset {

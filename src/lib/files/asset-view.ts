@@ -1,5 +1,7 @@
 /** Asset viewing helpers: decide how an uploaded asset can be opened. */
 
+import { isTextLanguagePath } from '$lib/languages/registry';
+
 export type AssetCategory = 'image' | 'video' | 'audio' | 'text' | 'pdf' | 'excel' | 'office' | 'other';
 
 const TEXT_EXTS = new Set([
@@ -93,7 +95,7 @@ export function categorizeAsset(mime: string, path: string): AssetCategory {
 	if (IMAGE_EXTS.has(ext)) return 'image';
 	if (VIDEO_EXTS.has(ext)) return 'video';
 	if (AUDIO_EXTS.has(ext)) return 'audio';
-	if (TEXT_EXTS.has(ext)) return 'text';
+	if (TEXT_EXTS.has(ext) || isTextLanguagePath(path)) return 'text';
 	return 'other';
 }
 

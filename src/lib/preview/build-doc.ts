@@ -1,4 +1,6 @@
 import { BRIDGE_SOURCE } from '$lib/preview/bridge';
+import { injectPackageImportMap, mergeImportMapEntries } from '$lib/preview/import-map';
+import { buildLocalModuleBundle, type LocalModuleBundle } from '$lib/preview/local-modules';
 import {
 	PUG_CLIENT_PREFIX,
 	buildPugDoc,
@@ -43,6 +45,8 @@ export function buildPreviewDoc(
 		files.find((f) => baseName(f.path) === 'index.md' || baseName(f.path) === 'index.markdown') ??
 		files.find((f) => MD_LIKE_RE.test(f.path));
 
+	const localModules = buildLocalModuleBundle(files);
+
 	let doc: string;
 	if (entry) {
 		// Pug entries execute ONLY in the sandbox (F1). preprocess.ts emits
@@ -58,10 +62,12 @@ export function buildPreviewDoc(
 		// Detect manual refs BEFORE inlining replaces the <link>/<script> tags.
 		const manualCss = hasResolvableStylesheet(doc, files);
 		const manualJs = hasResolvableScript(doc, files);
+		doc = injectPackageImportMap(doc, files);
 		doc = rewriteAssetRefs(doc, assetUrls);
 		doc = inlineStylesheets(doc, files, assetUrls);
-		doc = inlineScripts(doc, files);
-		doc = autoAttachConventional(doc, files, assetUrls, { css: manualCss, js: manualJs });
+		doc = inlineScripts(doc, files, localModules);
+		doc = rewriteInlineModuleScripts(doc, entry.path, localModules);
+		doc = autoAttachConventional(doc, files, assetUrls, { css: manualCss, js: manualJs }, localModules);
 	} else {
 		// Non-HTML standalone runners (Python, Lua, SVG):
 		// Note: SQL is intentionally excluded from auto-preview; it runs on-demand in the dedicated SQL editor.
@@ -90,13 +96,19 @@ export function buildPreviewDoc(
 		}
 
 		const css = files.filter((f) => CSS_LIKE_RE.test(f.path)).map((f) => f.content).join('\n\n');
-		const js = files
-			.filter((f) => AUTO_JS_EXT_RE.test(f.path))
-			.map((f) => f.content)
-			.join('\n\n');
+		const jsFiles = files.filter((f) => AUTO_JS_EXT_RE.test(f.path));
+		const primaryJs = findConventionalScript(jsFiles) ?? jsFiles[0];
+		const js = primaryJs
+			? localModules.rewriteScript(primaryJs.content, primaryJs.path)
+			: '';
 		const jsAttr = looksLikeModule(js) ? ' type="module"' : '';
 		doc = `<!doctype html><html><head><meta charset="utf-8"></head><body><style>${css}</style><script${jsAttr}>${escapeScript(js)}<\/script></body></html>`;
+		doc = injectPackageImportMap(doc, files);
 		doc = rewriteAssetRefs(doc, assetUrls);
+	}
+
+	if (doc.includes('__mc__/')) {
+		doc = mergeImportMapEntries(doc, localModules.imports, 'local-modules');
 	}
 
 	doc = injectInlineRunners(doc);
@@ -243,7 +255,17 @@ function inlineStylesheets(doc: string, files: ProjectFile[], assetUrls: Map<str
 	});
 }
 
-function inlineScripts(doc: string, files: ProjectFile[]): string {
+const INLINE_MODULE_RE = /(<script\b[^>]*\btype\s*=\s*(["']?)module\2[^>]*>)([\s\S]*?)(<\/script\s*>)/gi;
+
+function rewriteInlineModuleScripts(doc: string, entryPath: string, localModules: LocalModuleBundle): string {
+	return doc.replace(INLINE_MODULE_RE, (tag, open: string, _q: string, body: string, close: string) => {
+		if (/\bdata-from\s*=/i.test(open) || !body.trim()) return tag;
+		const rewritten = localModules.rewriteScript(body, entryPath);
+		return rewritten === body ? tag : `${open}${escapeScript(rewritten)}${close}`;
+	});
+}
+
+function inlineScripts(doc: string, files: ProjectFile[], localModules: LocalModuleBundle): string {
 	const hasImportMap = doc.includes('type="importmap"');
 	return doc.replace(SCRIPT_SRC_RE, (tag, before: string, dq: string, sq: string, bare: string, after: string) => {
 		const src = dq ?? sq ?? bare;
@@ -260,7 +282,8 @@ function inlineScripts(doc: string, files: ProjectFile[]): string {
 			return tag;
 		}
 		if (/\btype\s*=\s*(["']?)module\1/i.test(attrs)) {
-			return `<script ${attrs} data-from="${escapeJs(file.path)}">\n${escapeScript(file.content)}\n<\/script>`;
+			const code = localModules.rewriteScript(file.content, file.path);
+			return `<script ${attrs} data-from="${escapeJs(file.path)}">\n${escapeScript(code)}\n<\/script>`;
 		}
 		if (looksLikeModule(file.content)) {
 			// Classic <script> + static import/export = hard SyntaxError, so
@@ -270,7 +293,8 @@ function inlineScripts(doc: string, files: ProjectFile[]): string {
 			const cleaned = attrs.replace(/\btype\s*=\s*(["']?)[^"'\s>]+\1/i, '').trim();
 			const bare = hasImportMap ? [] : bareSpecifiers(file.content);
 			if (bare.length > 0) return stubScript(src, bareSpecifierMessage(bare));
-			return `<script type="module"${cleaned ? ' ' + cleaned : ''} data-from="${escapeJs(file.path)}">\n${escapeScript(file.content)}\n<\/script>`;
+			const code = localModules.rewriteScript(file.content, file.path);
+			return `<script type="module"${cleaned ? ' ' + cleaned : ''} data-from="${escapeJs(file.path)}">\n${escapeScript(code)}\n<\/script>`;
 		}
 		return `<script${attrs ? ' ' + attrs : ''} data-from="${escapeJs(file.path)}">\n${escapeScript(file.content)}\n<\/script>`;
 	});
@@ -356,7 +380,7 @@ function bareSpecifiers(code: string): string[] {
 }
 
 function bareSpecifierMessage(bare: string[]): string {
-	return `imports bare specifier(s) [${bare.join(', ')}] but this page has no import map. Add <script type="importmap"> mapping them (e.g. to esm.sh), or use full URLs`;
+	return `imports bare specifier(s) [${bare.join(', ')}] but this page has no import map. Add them to package.json ("dependencies"), add <script type="importmap"> (e.g. to esm.sh), or use full URLs`;
 }
 
 function injectBridge(doc: string, bridge: string): string {
@@ -449,7 +473,8 @@ function autoAttachConventional(
 	doc: string,
 	files: ProjectFile[],
 	assetUrls: Map<string, string>,
-	manual: { css: boolean; js: boolean }
+	manual: { css: boolean; js: boolean },
+	localModules: LocalModuleBundle
 ): string {
 	if (!manual.css) {
 		const css = findConventionalCss(files);
@@ -473,8 +498,10 @@ function autoAttachConventional(
 				tsx || bare.length > 0
 					? stubScript(js.path, tsx ?? bareSpecifierMessage(bare))
 					: (() => {
-							const moduleAttr = looksLikeModule(js.content) ? ' type="module"' : '';
-							return `<script${moduleAttr} data-from="${escapeJs(js.path)}">\n${escapeScript(js.content)}\n<\/script>`;
+							const isMod = looksLikeModule(js.content);
+							const moduleAttr = isMod ? ' type="module"' : '';
+							const code = isMod ? localModules.rewriteScript(js.content, js.path) : js.content;
+							return `<script${moduleAttr} data-from="${escapeJs(js.path)}">\n${escapeScript(code)}\n<\/script>`;
 						})();
 			if (BODY_CLOSE_RE.test(doc)) doc = doc.replace(BODY_CLOSE_RE, () => `${tag}\n</body>`);
 			else doc = `${doc}\n${tag}`;

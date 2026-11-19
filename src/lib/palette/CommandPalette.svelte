@@ -56,36 +56,37 @@
 </script>
 
 <div
-	class="fixed inset-0 z-50 flex items-start justify-center bg-ink-950/40 pt-[5vh] sm:pt-[12vh] backdrop-blur-[1px] px-2"
+	class="fixed inset-0 z-50 flex items-start justify-center bg-ink-950/50 px-2 pt-[6vh] backdrop-blur-sm sm:pt-[12vh]"
 	role="presentation"
 	onclick={(e) => {
 		if (e.target === e.currentTarget) onclose();
 	}}
 >
 	<div
-		class="w-[min(520px,96vw)] border border-paper-300 bg-paper-50 shadow-2xl dark:border-ink-700 dark:bg-ink-900"
+		class="w-[min(540px,96vw)] overflow-hidden rounded-xl border border-paper-200 bg-paper-50 shadow-2xl ring-1 ring-black/5 dark:border-ink-800 dark:bg-ink-900 dark:ring-white/5"
 		role="dialog"
+		aria-modal="true"
 		aria-label="Command palette"
 	>
 		<input
 			bind:this={input}
 			bind:value={query}
-			placeholder="Type a command…"
-			class="w-full border-b border-paper-200 bg-transparent px-4 py-3 font-mono text-[16px] sm:text-[14px] outline-none placeholder:text-ink-400 dark:border-ink-800 dark:placeholder:text-ink-500"
+			placeholder="Type a command or file name…"
+			class="w-full border-b border-paper-200 bg-transparent px-4 py-3 text-[16px] text-ink-900 outline-none placeholder:text-ink-400 sm:text-[14px] dark:border-ink-800 dark:text-ink-100 dark:placeholder:text-ink-500"
 			onkeydown={onKeydown}
 		/>
-		<ul class="max-h-[50vh] overflow-y-auto py-1">
+		<ul class="max-h-[50dvh] overflow-y-auto p-1.5">
 			{#if results.length === 0}
-				<li class="px-4 py-3 text-[13px] text-ink-400 dark:text-ink-500">No matching command.</li>
+				<li class="px-3 py-4 text-center text-[13px] text-ink-400 dark:text-ink-500">No matching command.</li>
 			{:else}
 				{#each results as command, i (command.id)}
 					<li>
 						<button
 							type="button"
-							class="flex w-full items-center justify-between gap-2 px-4 py-2.5 sm:py-2 text-left text-[13px] {i ===
+							class="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[13px] transition-colors {i ===
 							active
-								? 'bg-marker-500/15 text-ink-900 dark:text-marker-300'
-								: 'text-ink-700 dark:text-ink-300'}"
+								? 'bg-paper-200/80 font-medium text-ink-900 dark:bg-ink-800 dark:text-ink-100'
+								: 'text-ink-600 dark:text-ink-300'}"
 							onmouseenter={() => (active = i)}
 							onclick={() => runCommand(command)}
 						>
@@ -96,7 +97,7 @@
 								<span class="truncate">{command.title}</span>
 							</span>
 							{#if command.hint}
-								<kbd class="shrink-0 text-[11px] text-ink-400 dark:text-ink-500">{command.hint}</kbd>
+								<kbd class="shrink-0 rounded bg-paper-200/70 px-1.5 py-0.5 font-mono text-[10px] text-ink-500 dark:bg-ink-850 dark:text-ink-400">{command.hint}</kbd>
 							{/if}
 						</button>
 					</li>

@@ -3,46 +3,44 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
-	ManualCode visual identity — "the printed manual":
-	hairline rules, numbered pane labels, sharp corners,
-	amber highlighter accent on ink / paper surfaces.
+	ManualCode visual identity — minimalist modern:
+	crisp neutral surfaces, subtle hairlines, soft geometry,
+	and a restrained amber accent.
 */
 @theme {
 	--font-sans:
-		'Source Sans 3', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+		'Inter', 'Source Sans 3', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 	--font-mono: ui-monospace, 'JetBrains Mono', 'Cascadia Code', 'Fira Code', Menlo, Consolas,
 		monospace;
 
-	--color-ink-950: #101216;
-	--color-ink-900: #15181e;
-	--color-ink-850: #1a1e25;
-	--color-ink-800: #20252d;
-	--color-ink-700: #2b313b;
-	--color-ink-600: #3a4250;
-	--color-ink-500: #59637a;
-	--color-ink-400: #7d879e;
-	--color-ink-300: #a5aec2;
-	--color-ink-200: #cdd3e0;
-	--color-ink-100: #e4e8f0;
-	--color-ink-50: #f2f4f8;
+	--color-ink-950: #0b0d10;
+	--color-ink-900: #111318;
+	--color-ink-850: #171a21;
+	--color-ink-800: #1e222b;
+	--color-ink-700: #2a2f3a;
+	--color-ink-600: #3d4452;
+	--color-ink-500: #646d7e;
+	--color-ink-400: #8790a2;
+	--color-ink-300: #aeb5c4;
+	--color-ink-200: #d1d6e0;
+	--color-ink-100: #ebedf2;
+	--color-ink-50: #f6f7f9;
 
-	--color-paper-50: #faf9f6;
-	--color-paper-100: #f3f1ea;
-	--color-paper-200: #e7e3d7;
-	--color-paper-300: #d3cdbb;
+	--color-paper-50: #ffffff;
+	--color-paper-100: #fafafa;
+	--color-paper-200: #e9ebef;
+	--color-paper-300: #d4d8e0;
 
-	--color-marker-300: #ffd28a;
-	--color-marker-400: #fbbf4e;
+	--color-marker-300: #fcd34d;
+	--color-marker-400: #fbbf24;
 	--color-marker-500: #f59e0b;
 	--color-marker-600: #d97706;
 	--color-marker-700: #b45309;
 
-	--color-signal-green: #4ade80;
-	--color-signal-red: #f87171;
-	--color-signal-blue: #60a5fa;
-	--color-signal-yellow: #facc15;
-
-	--radius-none: 0px;
+	--color-signal-green: #22c55e;
+	--color-signal-red: #ef4444;
+	--color-signal-blue: #3b82f6;
+	--color-signal-yellow: #eab308;
 }
 
 :root {
@@ -81,27 +79,26 @@ button,
 /* thin scrollbars everywhere; keep them unobtrusive */
 * {
 	scrollbar-width: thin;
-	scrollbar-color: var(--color-ink-300) transparent;
+	scrollbar-color: var(--color-paper-300) transparent;
 }
 .dark * {
-	scrollbar-color: var(--color-ink-600) transparent;
-}
-
-/* Light mode: flat black borders at 60% opacity instead of warm paper tones.
-   Dark mode is untouched — every rule below is scoped to html without .dark.
-   (Error-red and transparent borders keep their meaning and are excluded.) */
-html:not(.dark) .border-paper-100,
-html:not(.dark) .border-paper-200,
-html:not(.dark) .border-paper-300,
-html:not(.dark) .hover\:border-paper-300:hover,
-html:not(.dark) .border-marker-500,
-html:not(.dark) .hover\:border-marker-500:hover,
-html:not(.dark) .focus\:border-marker-500:focus {
-	border-color: rgb(0 0 0 / 0.6);
+	scrollbar-color: var(--color-ink-700) transparent;
 }
 
 @utility pane-label {
-	@apply select-none text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-500 dark:text-ink-400;
+	@apply select-none text-[11px] font-medium tracking-tight text-ink-500 dark:text-ink-400;
+}
+
+/* Desktop pointer devices reveal row actions on hover/focus; touch keeps them visible. */
+@media (hover: hover) and (pointer: fine) {
+	.mc-row-actions {
+		opacity: 0;
+		transition: opacity 120ms ease;
+	}
+	.group:hover .mc-row-actions,
+	.group:focus-within .mc-row-actions {
+		opacity: 1;
+	}
 }
 
 .cm-editor {
@@ -109,7 +106,7 @@ html:not(.dark) .focus\:border-marker-500:focus {
 }
 .cm-editor .cm-scroller {
 	font-family: var(--font-mono);
-	line-height: 1.55;
+	line-height: 1.6;
 }
 .cm-editor.cm-focused {
 	outline: none !important;
