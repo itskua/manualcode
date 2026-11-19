@@ -1,6 +1,14 @@
 <script lang="ts">
 	import type { ProjectSummary } from '$lib/project/local-project';
-	import { PROJECT_TEMPLATES, type TemplateId } from '$lib/project/templates';
+	import {
+		PROJECT_TEMPLATES,
+		TEMPLATE_CATEGORIES,
+		type TemplateCategory,
+		type TemplateId
+	} from '$lib/project/templates';
+
+	type FilterOption = 'All' | 'Live' | TemplateCategory;
+	const FILTER_OPTIONS: readonly FilterOption[] = ['All', 'Live', ...TEMPLATE_CATEGORIES];
 
 	let {
 		open = false,
@@ -27,6 +35,38 @@
 	} = $props();
 
 	let zipInput = $state<HTMLInputElement | null>(null);
+	let templateQuery = $state('');
+	let selectedFilter = $state<FilterOption>('All');
+
+	const filteredTemplates = $derived.by(() => {
+		const q = templateQuery.trim().toLowerCase();
+		return PROJECT_TEMPLATES.filter((tpl) => {
+			if (selectedFilter === 'Live' && !tpl.runnable) return false;
+			if (selectedFilter !== 'All' && selectedFilter !== 'Live' && tpl.category !== selectedFilter) {
+				return false;
+			}
+			if (!q) return true;
+			return (
+				tpl.name.toLowerCase().includes(q) ||
+				tpl.badge.toLowerCase().includes(q) ||
+				tpl.id.toLowerCase().includes(q) ||
+				tpl.category.toLowerCase().includes(q) ||
+				tpl.description.toLowerCase().includes(q)
+			);
+		});
+	});
+
+	function handleClose() {
+		templateQuery = '';
+		selectedFilter = 'All';
+		onclose();
+	}
+
+	function handleCreate(id: TemplateId) {
+		templateQuery = '';
+		selectedFilter = 'All';
+		oncreate(id);
+	}
 
 	function formatTime(ts: number): string {
 		if (!ts) return '—';
@@ -46,7 +86,7 @@
 		if (!open) return;
 		if (e.key === 'Escape') {
 			e.preventDefault();
-			onclose();
+			handleClose();
 		}
 	}
 </script>
@@ -58,11 +98,11 @@
 		class="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/55 p-3 backdrop-blur-sm select-none sm:p-6"
 		role="presentation"
 		onclick={(e) => {
-			if (e.target === e.currentTarget) onclose();
+			if (e.target === e.currentTarget) handleClose();
 		}}
 	>
 		<div
-			class="flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-paper-200 bg-paper-50 shadow-2xl ring-1 ring-black/5 select-text dark:border-ink-800 dark:bg-ink-900 dark:ring-white/5"
+			class="flex max-h-[88dvh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-paper-200 bg-paper-50 shadow-2xl ring-1 ring-black/5 select-text dark:border-ink-800 dark:bg-ink-900 dark:ring-white/5"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="projects-modal-title"
@@ -78,14 +118,14 @@
 						Projects &amp; Templates
 					</h2>
 					<span class="text-[11px] text-ink-400 dark:text-ink-500">
-						{projects.length} saved locally
+						{projects.length} saved · {PROJECT_TEMPLATES.length} templates
 					</span>
 				</div>
 				<button
 					type="button"
 					class="flex h-7 w-7 items-center justify-center rounded-md text-ink-400 transition-colors hover:bg-paper-200/70 hover:text-ink-900 dark:hover:bg-ink-800 dark:hover:text-ink-100"
 					aria-label="Close projects dialog"
-					onclick={onclose}
+					onclick={handleClose}
 				>
 					✕
 				</button>
@@ -182,30 +222,83 @@
 				</section>
 
 				<section class="border-t border-paper-200 pt-5 dark:border-ink-800">
-					<h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400">
-						Start from template
-					</h3>
-					<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-						{#each PROJECT_TEMPLATES as tpl (tpl.id)}
+					<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+						<div class="flex items-baseline gap-2">
+							<h3 class="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400">
+								Start from template
+							</h3>
+							<span class="font-mono text-[10px] text-ink-400 dark:text-ink-500">
+								{filteredTemplates.length}
+							</span>
+						</div>
+						<input
+							type="search"
+							bind:value={templateQuery}
+							placeholder="Filter languages..."
+							aria-label="Filter language templates"
+							class="h-7 w-full rounded-md border border-paper-200 bg-paper-100/70 px-2.5 text-[16px] text-ink-900 placeholder:text-ink-400 focus:border-marker-500 focus:outline-none sm:w-52 sm:text-[12px] dark:border-ink-700 dark:bg-ink-850 dark:text-ink-100 dark:placeholder:text-ink-500"
+						/>
+					</div>
+
+					<div class="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Template categories">
+						{#each FILTER_OPTIONS as opt (opt)}
+							{@const active = selectedFilter === opt}
 							<button
 								type="button"
-								class="flex flex-col rounded-lg border border-paper-200 bg-paper-50 p-3 text-left transition-colors hover:border-marker-500/60 hover:bg-paper-100/80 dark:border-ink-800 dark:bg-ink-850/50 dark:hover:border-marker-500/50 dark:hover:bg-ink-850"
-								onclick={() => oncreate(tpl.id)}
+								role="tab"
+								aria-selected={active}
+								class="rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors {active
+									? 'bg-ink-900 text-paper-50 dark:bg-ink-100 dark:text-ink-950'
+									: 'border border-paper-200 bg-paper-100/60 text-ink-600 hover:border-paper-300 hover:text-ink-900 dark:border-ink-800 dark:bg-ink-850/60 dark:text-ink-300 dark:hover:border-ink-700 dark:hover:text-ink-100'}"
+								onclick={() => (selectedFilter = opt)}
 							>
-								<div class="flex items-center justify-between gap-2">
-									<span class="text-[13px] font-semibold text-ink-900 dark:text-ink-100">
-										{tpl.name}
-									</span>
-									<span class="rounded-md bg-paper-200/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink-600 dark:bg-ink-800 dark:text-ink-300">
-										{tpl.badge}
-									</span>
-								</div>
-								<p class="mt-1 text-[11px] leading-relaxed text-ink-500 dark:text-ink-400">
-									{tpl.description}
-								</p>
+								{#if opt === 'Live'}
+									<span class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-signal-green align-middle"></span>Live Preview
+								{:else}
+									{opt}
+								{/if}
 							</button>
 						{/each}
 					</div>
+
+					{#if filteredTemplates.length === 0}
+						<div class="rounded-lg border border-dashed border-paper-300 py-8 text-center text-[12px] text-ink-500 dark:border-ink-700 dark:text-ink-400">
+							No templates match "{templateQuery}".
+						</div>
+					{:else}
+						<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+							{#each filteredTemplates as tpl (tpl.id)}
+								<button
+									type="button"
+									class="flex flex-col rounded-lg border border-paper-200 bg-paper-50 p-3 text-left transition-colors hover:border-marker-500/60 hover:bg-paper-100/80 dark:border-ink-800 dark:bg-ink-850/50 dark:hover:border-marker-500/50 dark:hover:bg-ink-850"
+									onclick={() => handleCreate(tpl.id)}
+								>
+									<div class="flex items-center justify-between gap-2">
+										<span class="truncate text-[13px] font-semibold text-ink-900 dark:text-ink-100">
+											{tpl.name}
+										</span>
+										<div class="flex shrink-0 items-center gap-1.5">
+											{#if tpl.runnable}
+												<span
+													class="inline-flex items-center gap-1 rounded-full bg-signal-green/12 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-signal-green"
+													title="Executes live in browser preview"
+												>
+													<span class="h-1.5 w-1.5 rounded-full bg-signal-green"></span>
+													Live
+												</span>
+											{/if}
+											<span class="rounded-md bg-paper-200/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink-600 dark:bg-ink-800 dark:text-ink-300">
+												{tpl.badge}
+											</span>
+										</div>
+									</div>
+									<p class="mt-1 text-[11px] leading-relaxed text-ink-500 dark:text-ink-400">
+										{tpl.description}
+									</p>
+								</button>
+							{/each}
+						</div>
+					{/if}
 				</section>
 			</div>
 		</div>

@@ -22,9 +22,11 @@ import {
 import { buildWorkbenchCommands } from '../src/lib/workbench/commands';
 import { getIconForPath } from '../src/lib/icons/icons';
 import { buildPreviewDoc } from '../src/lib/preview/build-doc';
+import { transformSourceFiles } from '../src/lib/preview/transform';
 import { buildImportMapEntries, parsePackageDependencies } from '../src/lib/preview/import-map';
 import { resolveLocalModulePath } from '../src/lib/preview/local-modules';
-import { PROJECT_TEMPLATES } from '../src/lib/project/templates';
+import { normalizePath } from '../src/lib/project/local-project';
+import { PROJECT_TEMPLATES, TEMPLATE_CATEGORIES } from '../src/lib/project/templates';
 import { buildProjectZip } from '../src/lib/project/download';
 import { parseZipToProject } from '../src/lib/project/import-zip';
 import { decodeProjectFromHash, encodeProjectToHash } from '../src/lib/project/share-url';
@@ -393,18 +395,41 @@ assert(!simpleDoc.includes('type="importmap"'), 'Single-file non-module project 
 console.log('✓ Multi-file local ES module imports verified.');
 
 console.log('=== 7. Starter Project Templates ===');
-assert(PROJECT_TEMPLATES.length >= 7, `Expected at least 7 starter templates, got ${PROJECT_TEMPLATES.length}`);
+assert(PROJECT_TEMPLATES.length >= 30, `Expected at least 30 starter templates, got ${PROJECT_TEMPLATES.length}`);
+const seenTplIds = new Set<string>();
 for (const tpl of PROJECT_TEMPLATES) {
+	assert(!seenTplIds.has(tpl.id), `Duplicate template id: ${tpl.id}`);
+	seenTplIds.add(tpl.id);
+	assert(TEMPLATE_CATEGORIES.includes(tpl.category), `Template ${tpl.id} has unknown category ${tpl.category}`);
 	const files = tpl.createFiles();
 	assert(files.length > 0, `Template ${tpl.id} must produce at least one file`);
-	const preview = buildPreviewDoc(files, 'http://localhost:5173');
+	for (const f of files) {
+		assert.strictEqual(normalizePath(f.path), f.path, `Template ${tpl.id} file ${f.path} must be normalized`);
+		assert(f.content.trim().length > 0, `Template ${tpl.id} file ${f.path} must be non-empty`);
+	}
+	assert(
+		files.some((f) => detectLanguage(f.path).id !== 'plaintext'),
+		`Template ${tpl.id} must have at least one recognized language file`
+	);
+	const transformed = await transformSourceFiles(files);
+	for (const f of transformed) {
+		assert(!f.content.includes('Could not compile'), `Template ${tpl.id} file ${f.path} failed TS/JSX transform`);
+	}
+	const preview = buildPreviewDoc(transformed, 'http://localhost:5173');
 	assert(preview.length > 0, `Template ${tpl.id} must build a preview doc`);
 }
 const threeTpl = PROJECT_TEMPLATES.find((t) => t.id === 'three')!;
 const threeDoc = buildPreviewDoc(threeTpl.createFiles(), 'http://localhost:5173');
 assert(threeDoc.includes('"three": "https://esm.sh/three@^0.187.0"'), 'Three.js template must wire package.json importmap');
 assert(threeDoc.includes('"__mc__/scene/lights.js"'), 'Three.js template must wire local module import');
-console.log(`✓ Verified all ${PROJECT_TEMPLATES.length} starter templates.`);
+const reactTpl = PROJECT_TEMPLATES.find((t) => t.id === 'react')!;
+const reactDoc = buildPreviewDoc(await transformSourceFiles(reactTpl.createFiles()), 'http://localhost:5173');
+assert(reactDoc.includes('"react": "https://esm.sh/react@^18.3.1"'), 'React template must wire react importmap');
+assert(reactDoc.includes('React.createElement'), 'React TSX template must transpile JSX cleanly');
+const vueTpl = PROJECT_TEMPLATES.find((t) => t.id === 'vue')!;
+const vueDoc = buildPreviewDoc(vueTpl.createFiles(), 'http://localhost:5173');
+assert(vueDoc.includes('"vue": "https://esm.sh/vue@^3.5.13"'), 'Vue template must wire vue importmap');
+console.log(`✓ Verified all ${PROJECT_TEMPLATES.length} starter templates across ${TEMPLATE_CATEGORIES.length} categories.`);
 
 console.log('=== 8. Project-Wide Search & .zip Round-Trip Import ===');
 const searchFiles: ProjectFile[] = [

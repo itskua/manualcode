@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { ProjectFile, ThemeName } from '$lib/types';
 	import { isMarkdownPath, isSqlPath } from '$lib/languages/registry';
+	import { PROJECT_TEMPLATES } from '$lib/project/templates';
 	import type { EditorSession } from '$lib/workbench/editor-session.svelte';
 	import Editor from '$lib/editor/Editor.svelte';
 	import MarkdownView from '$lib/preview/MarkdownView.svelte';
@@ -220,7 +221,7 @@
 									onclick={onopenprojects}
 								>
 									<span>Projects &amp; templates</span>
-									<span class="font-mono text-[11px] text-ink-400">7</span>
+									<span class="font-mono text-[11px] text-ink-400">{PROJECT_TEMPLATES.length}</span>
 								</button>
 							{/if}
 							{#if onopensearch}
